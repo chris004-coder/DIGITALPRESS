@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Récupération de compte — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body{
+    background:radial-gradient(circle at 20% 20%,rgba(124,79,224,.25),transparent 40%),
+               radial-gradient(circle at 80% 0%,rgba(47,95,224,.3),transparent 45%),
+               linear-gradient(160deg,var(--navy-950),var(--navy-800));
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .auth-card{
+    background:#fff;border-radius:var(--radius-lg);padding:40px 36px;max-width:460px;width:100%;
+    box-shadow:var(--shadow-lg);
+  }
+  .auth-logo{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:24px;}
+  .auth-logo .logo-icon{
+    width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--blue-500),var(--purple-500));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;
+  }
+  .auth-logo strong{font-size:20px;color:var(--navy-900);}
+  .auth-logo span{font-size:12.5px;color:var(--gray-500);text-align:center;}
+  .auth-error{background:var(--red-100);color:var(--red-500);padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:16px;display:none;align-items:center;gap:8px;}
+  .auth-error.show{display:flex;}
+  .auth-success{background:var(--green-100);color:var(--green-600);padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:16px;display:none;align-items:flex-start;gap:8px;}
+  .auth-success.show{display:flex;}
+  .method-tabs{display:flex;gap:8px;margin-bottom:20px;}
+  .method-tab{flex:1;padding:10px;text-align:center;border-radius:10px;border:1.5px solid var(--gray-200);font-weight:600;font-size:13px;color:var(--gray-600);}
+  .method-tab.active{background:var(--navy-900);color:#fff;border-color:var(--navy-900);}
+  .step-panel-recovery{display:none;}
+  .step-panel-recovery.active{display:block;animation:fadein .25s ease;}
+  .code-inputs{display:flex;gap:10px;justify-content:center;margin:20px 0;}
+  .code-inputs input{
+    width:48px;height:56px;text-align:center;font-size:22px;font-weight:700;border-radius:10px;
+    border:1.5px solid var(--gray-200);
+  }
+  .code-inputs input:focus{outline:none;border-color:var(--blue-500);}
+  .demo-note{background:var(--amber-100);color:#a06400;padding:12px 14px;border-radius:10px;font-size:12.5px;margin-bottom:16px;line-height:1.6;}
+  .auth-footer-link{text-align:center;margin-top:20px;font-size:13.5px;color:var(--gray-500);}
+</style>
+</head>
+<body>
+
+<div class="auth-card">
+  <div class="auth-logo">
+    <div class="logo-icon"><i class="fa-solid fa-key"></i></div>
+    <strong>Récupération de compte</strong>
+    <span>Réinitialisez le mot de passe du gérant principal via son e-mail ou son numéro de téléphone</span>
+  </div>
+
+  <div class="auth-error" id="auth-error"><i class="fa-solid fa-circle-exclamation"></i><span id="auth-error-text"></span></div>
+  <div class="auth-success" id="auth-success"><i class="fa-solid fa-circle-check mt-8"></i><span id="auth-success-text"></span></div>
+
+  <!-- Étape 1 : choisir méthode + saisir identifiant -->
+  <div class="step-panel-recovery active" data-rstep="1">
+    <div class="method-tabs">
+      <div class="method-tab active" data-method="email"><i class="fa-solid fa-envelope"></i> E-mail</div>
+      <div class="method-tab" data-method="phone"><i class="fa-solid fa-phone"></i> Téléphone</div>
+    </div>
+    <div class="form-group">
+      <label id="identifier-label">Adresse e-mail associée au compte</label>
+      <input type="text" class="form-control" id="identifier-input" placeholder="Ex : laurena@digitalpress.cm">
+    </div>
+    <button class="btn btn-primary btn-block" id="send-code-btn"><i class="fa-solid fa-paper-plane"></i> Envoyer le code de récupération</button>
+  </div>
+
+  <!-- Étape 2 : saisir le code reçu -->
+  <div class="step-panel-recovery" data-rstep="2">
+    <p class="text-sm text-muted text-center mb-16" id="code-sent-text"></p>
+    <div class="code-inputs">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+      <input maxlength="1" inputmode="numeric" class="code-box">
+    </div>
+    <button class="btn btn-primary btn-block" id="verify-code-btn"><i class="fa-solid fa-check"></i> Vérifier le code</button>
+    <button class="btn btn-ghost btn-block mt-8" id="resend-code-btn">Renvoyer le code</button>
+  </div>
+
+  <!-- Étape 3 : nouveau mot de passe -->
+  <div class="step-panel-recovery" data-rstep="3">
+    <div class="form-group">
+      <label>Nouveau mot de passe</label>
+      <input type="password" class="form-control" id="new-password" placeholder="Nouveau mot de passe">
+    </div>
+    <div class="form-group">
+      <label>Confirmer le mot de passe</label>
+      <input type="password" class="form-control" id="confirm-password" placeholder="Confirmer le mot de passe">
+    </div>
+    <button class="btn btn-success btn-block" id="reset-password-btn"><i class="fa-solid fa-floppy-disk"></i> Réinitialiser le mot de passe</button>
+  </div>
+
+  <!-- Étape 4 : succès -->
+  <div class="step-panel-recovery" data-rstep="4">
+    <div class="text-center">
+      <div class="result-check"><i class="fa-solid fa-check"></i></div>
+      <h3>Mot de passe réinitialisé !</h3>
+      <p class="text-muted text-sm">Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.</p>
+      <a href="login.html" class="btn btn-primary btn-block mt-16"><i class="fa-solid fa-right-to-bracket"></i> Aller à la connexion</a>
+    </div>
+  </div>
+
+  <div class="auth-footer-link" id="back-to-login-link">
+    <a href="login.html"><i class="fa-solid fa-arrow-left"></i> Retour à la connexion</a>
+  </div>
+</div>
+
+<script src="js/auth.js"></script>
+<script>
+let currentMethod = "email";
+let verifiedAccountId = null;
+
+function showRStep(step) {
+  document.querySelectorAll(".step-panel-recovery").forEach(p => p.classList.toggle("active", +p.dataset.rstep === step));
+  document.getElementById("back-to-login-link").style.display = step === 4 ? "none" : "block";
+}
+function showError(msg) {
+  hideMessages();
+  document.getElementById("auth-error-text").textContent = msg;
+  document.getElementById("auth-error").classList.add("show");
+}
+function showSuccess(msg) {
+  hideMessages();
+  document.getElementById("auth-success-text").textContent = msg;
+  document.getElementById("auth-success").classList.add("show");
+}
+function hideMessages() {
+  document.getElementById("auth-error").classList.remove("show");
+  document.getElementById("auth-success").classList.remove("show");
+}
+
+document.querySelectorAll(".method-tab").forEach(tab => tab.addEventListener("click", () => {
+  document.querySelectorAll(".method-tab").forEach(t => t.classList.remove("active"));
+  tab.classList.add("active");
+  currentMethod = tab.dataset.method;
+  const label = document.getElementById("identifier-label");
+  const input = document.getElementById("identifier-input");
+  if (currentMethod === "email") {
+    label.textContent = "Adresse e-mail associée au compte";
+    input.placeholder = "Ex : laurena@digitalpress.cm";
+  } else {
+    label.textContent = "Numéro de téléphone associé au compte";
+    input.placeholder = "Ex : 6XX XX XX XX";
+  }
+}));
+
+async function sendCode() {
+  hideMessages();
+  const identifier = document.getElementById("identifier-input").value.trim();
+  if (!identifier) { showError("Veuillez saisir votre " + (currentMethod === "email" ? "adresse e-mail" : "numéro de téléphone") + "."); return; }
+
+  const btn = document.getElementById("send-code-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
+
+  const result = await requestRecoveryCode(identifier);
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Envoyer le code de récupération';
+
+  if (!result.success) { showError(result.message); return; }
+
+  document.getElementById("code-sent-text").innerHTML =
+    `Un code à 6 chiffres a été envoyé par <strong>${result.method}</strong> à <strong>${result.destination}</strong>.`;
+  showRStep(2);
+  document.querySelector(".code-box").focus();
+
+  // ⚠️ Ce site étant statique (sans backend d'envoi d'e-mail/SMS réel),
+  // le code est affiché ici à titre de démonstration.
+  showSuccess(`Démonstration — code généré : ${result.demoCode} (en production, il serait envoyé par ${result.method} et non affiché ici).`);
+}
+document.getElementById("send-code-btn").addEventListener("click", sendCode);
+document.getElementById("resend-code-btn").addEventListener("click", sendCode);
+
+/* Auto-tab entre les cases du code */
+document.querySelectorAll(".code-box").forEach((box, idx, arr) => {
+  box.addEventListener("input", () => {
+    box.value = box.value.replace(/[^0-9]/g, "");
+    if (box.value && idx < arr.length - 1) arr[idx + 1].focus();
+  });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace" && !box.value && idx > 0) arr[idx - 1].focus();
+  });
+});
+
+document.getElementById("verify-code-btn").addEventListener("click", async () => {
+  hideMessages();
+  const code = Array.from(document.querySelectorAll(".code-box")).map(b => b.value).join("");
+  if (code.length !== 6) { showError("Veuillez saisir les 6 chiffres du code."); return; }
+  const result = await verifyRecoveryCode(code);
+  if (!result.success) { showError(result.message); return; }
+  verifiedAccountId = result.accountId;
+  showRStep(3);
+});
+
+document.getElementById("reset-password-btn").addEventListener("click", async () => {
+  hideMessages();
+  const pwd = document.getElementById("new-password").value;
+  const confirm = document.getElementById("confirm-password").value;
+  if (!pwd || pwd.length < 6) { showError("Le mot de passe doit contenir au moins 6 caractères."); return; }
+  if (pwd !== confirm) { showError("Les deux mots de passe ne correspondent pas."); return; }
+  await resetGerantPassword(verifiedAccountId, pwd);
+  showRStep(4);
+});
+
+showRStep(1);
+</script>
+</body>
+</html>

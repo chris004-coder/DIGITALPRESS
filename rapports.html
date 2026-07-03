@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rapports — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="filter-pills" id="tab-pills">
+        <button class="filter-pill active" data-tab="quotidien">Rapport quotidien</button>
+        <button class="filter-pill" data-tab="mensuel">Rapport mensuel</button>
+        <button class="filter-pill" data-tab="annuel">Rapport annuel</button>
+      </div>
+
+      <!-- Quotidien -->
+      <div id="panel-quotidien">
+        <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);" id="daily-stats"></div>
+        <div class="card">
+          <div class="card-header"><h3>Commandes du jour</h3></div>
+          <div id="daily-orders"></div>
+        </div>
+      </div>
+
+      <!-- Mensuel -->
+      <div id="panel-mensuel" style="display:none;">
+        <div class="section-grid mb-16">
+          <div class="card"><div class="card-header"><h3>Évolution des recettes (12 mois simulés)</h3></div><div style="height:280px;"><canvas id="monthlyChart"></canvas></div></div>
+          <div class="card"><div class="card-header"><h3>Top services</h3></div><div id="top-services"></div></div>
+        </div>
+        <div class="section-grid">
+          <div class="card"><div class="card-header"><h3><i class="fa-solid fa-trophy" style="color:var(--amber-500);"></i> Top clients</h3></div><div id="top-clients"></div></div>
+          <div class="card"><div class="card-header"><h3><i class="fa-solid fa-medal" style="color:var(--green-600);"></i> Employé le plus productif</h3></div><div id="top-employee"></div></div>
+        </div>
+      </div>
+
+      <!-- Annuel -->
+      <div id="panel-annuel" style="display:none;">
+        <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);" id="annual-stats"></div>
+        <div class="card">
+          <div class="card-header"><h3>Prévisions & croissance (simulation)</h3></div>
+          <div style="height:300px;"><canvas id="annualChart"></canvas></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Rapports", subtitle: "Rapports quotidien, mensuel et annuel avec graphiques", activeKey: "rapports" });
+
+document.getElementById("tab-pills").addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-pill");
+  if (!btn) return;
+  document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  ["quotidien","mensuel","annuel"].forEach(t => document.getElementById("panel-"+t).style.display = t === btn.dataset.tab ? "block" : "none");
+});
+
+async function init() {
+  const [commandes, employes, paiements] = await Promise.all([apiList("commandes"), apiList("employes"), apiList("paiements")]);
+
+  // Quotidien
+  const today = new Date().toDateString();
+  const todaysOrders = commandes.filter(c => new Date(c.date_depot).toDateString() === today);
+  const list = todaysOrders.length ? todaysOrders : commandes.slice(0,3);
+  const recettes = list.reduce((s,c)=>s+c.montant_paye,0);
+  const vetements = list.reduce((s,c)=>s+c.nb_vetements,0);
+  document.getElementById("daily-stats").innerHTML = `
+    <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-coins"></i></div><div class="stat-value">${fmtMoney(recettes)}</div><div class="stat-label">Recettes</div></div>
+    <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-users"></i></div><div class="stat-value">${new Set(list.map(c=>c.client_code)).size}</div><div class="stat-label">Clients</div></div>
+    <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-shirt"></i></div><div class="stat-value">${vetements}</div><div class="stat-label">Vêtements traités</div></div>
+  `;
+  document.getElementById("daily-orders").innerHTML = list.map(c => `
+    <a href="commande-detail.html?numero=${c.numero}" class="order-card mb-16">
+      <div class="avatar-circle">${initials(c.client_nom)}</div>
+      <div class="order-info"><h4>${c.client_nom} · ${c.numero}</h4><div class="order-meta">${c.nb_vetements} vêtement(s)</div></div>
+      <div class="order-right">${statutBadge(c.statut)}<div class="order-amount">${fmtMoney(c.montant_total)}</div></div>
+    </a>`).join("");
+
+  // Mensuel
+  const months = ["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
+  const baseMonthly = (paiements.reduce((s,p)=>s+p.montant,0) || 10000) * 4;
+  const monthlyData = months.map(()=> Math.round(baseMonthly * (0.6 + Math.random()*0.8)));
+  new Chart(document.getElementById("monthlyChart"), {
+    type:"bar",
+    data:{ labels:months, datasets:[{ label:"Recettes", data:monthlyData, backgroundColor:"#4d78f2", borderRadius:6 }] },
+    options:{ maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+
+  const serviceCounts = {};
+  commandes.forEach(c => serviceCounts[c.type_lavage] = (serviceCounts[c.type_lavage]||0)+1);
+  const sortedServices = Object.entries(serviceCounts).sort((a,b)=>b[1]-a[1]);
+  document.getElementById("top-services").innerHTML = sortedServices.map(([s,n],i)=>`
+    <div class="flex-between mb-16"><span><span class="chip">${i+1}</span> ${s}</span><strong>${n} commande(s)</strong></div>`).join("") || `<div class="empty-state">Aucune donnée</div>`;
+
+  const clientTotals = {};
+  commandes.forEach(c => clientTotals[c.client_nom] = (clientTotals[c.client_nom]||0)+c.montant_total);
+  const topClients = Object.entries(clientTotals).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById("top-clients").innerHTML = topClients.map(([nom,total],i)=>`
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle">${initials(nom)}</div>
+      <div class="order-info"><h4>#${i+1} ${nom}</h4></div>
+      <div class="order-right"><strong>${fmtMoney(total)}</strong></div>
+    </div>`).join("");
+
+  const topEmp = employes.slice().sort((a,b)=>b.vetements_traites-a.vetements_traites)[0];
+  document.getElementById("top-employee").innerHTML = topEmp ? `
+    <div class="text-center">
+      <div class="avatar-circle" style="width:60px;height:60px;font-size:20px;margin:0 auto 14px;">${initials(topEmp.nom)}</div>
+      <h4>${topEmp.nom}</h4>
+      <p class="text-muted text-sm">${topEmp.poste} — ${topEmp.agence}</p>
+      <div class="chip chip-green mt-8"><i class="fa-solid fa-shirt"></i> ${topEmp.vetements_traites} vêtements traités</div>
+    </div>` : "";
+
+  // Annuel
+  const totalAnnuel = monthlyData.reduce((a,b)=>a+b,0);
+  document.getElementById("annual-stats").innerHTML = `
+    <div class="stat-card"><div class="stat-icon navy"><i class="fa-solid fa-chart-line"></i></div><div class="stat-value">${fmtMoney(totalAnnuel)}</div><div class="stat-label">Chiffre d'affaires annuel</div></div>
+    <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-arrow-trend-up"></i></div><div class="stat-value">+18%</div><div class="stat-label">Croissance vs année N-1</div></div>
+    <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-bullseye"></i></div><div class="stat-value">${fmtMoney(Math.round(totalAnnuel*1.2))}</div><div class="stat-label">Prévision année prochaine</div></div>
+  `;
+  new Chart(document.getElementById("annualChart"), {
+    type:"line",
+    data:{ labels:[...months,"Prév. +1"], datasets:[{ label:"Réel", data:[...monthlyData,null], borderColor:"#28c46f", backgroundColor:"rgba(40,196,111,.1)", fill:true, tension:.3 },
+      { label:"Prévision", data:[...Array(11).fill(null), monthlyData[11], Math.round(monthlyData[11]*1.15)], borderColor:"#f5a623", borderDash:[6,4], tension:.3 }] },
+    options:{ maintainAspectRatio:false }
+  });
+}
+init();
+</script>
+</body>
+</html>

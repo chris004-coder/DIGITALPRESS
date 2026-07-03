@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paramètres — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="section-grid">
+        <div>
+          <div class="card mb-16">
+            <div class="card-header"><h2><i class="fa-solid fa-shirt" style="color:var(--blue-600);"></i> Informations du pressing</h2></div>
+            <div class="form-row">
+              <div class="form-group"><label>Nom du pressing</label><input class="form-control" value="DigitalPress Pressing & Blanchisserie"></div>
+              <div class="form-group"><label>Téléphone principal</label><input class="form-control" value="6XX XX XX XX"></div>
+            </div>
+            <div class="form-group"><label>Adresse principale</label><input class="form-control" value="Agence PK11, Douala"></div>
+          </div>
+
+          <div class="card mb-16">
+            <div class="card-header"><h2><i class="fa-solid fa-tags" style="color:var(--purple-600);"></i> Types de lavage & tarifs indicatifs</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Type</th><th>Délai indicatif</th><th>Majoration</th></tr></thead>
+                <tbody>
+                  <tr><td>Normal</td><td>2 jours</td><td>—</td></tr>
+                  <tr><td>Délicat</td><td>2 jours</td><td>+10%</td></tr>
+                  <tr><td>Nettoyage à sec</td><td>3 jours</td><td>+25%</td></tr>
+                  <tr><td>Express</td><td>24h</td><td>+50%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2><i class="fa-solid fa-qrcode" style="color:var(--green-600);"></i> Traçabilité QR Code</h2></div>
+            <div class="form-group"><label><input type="checkbox" checked disabled> Générer un seul QR Code par client / commande</label></div>
+            <p class="text-sm text-muted">Un seul QR Code est créé par dépôt, quel que soit le nombre de vêtements, afin d'alléger le travail des employés.</p>
+            <div class="form-group"><label><input type="checkbox" checked> Bloquer la remise sans contrôle qualité validé</label></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card mb-16">
+            <div class="card-header"><h2><i class="fa-solid fa-user-shield" style="color:var(--red-500);"></i> Sécurité du compte gérant</h2></div>
+            <div class="auth-msg" id="account-msg" style="display:none;padding:10px 14px;border-radius:10px;font-size:12.5px;margin-bottom:14px;"></div>
+            <div class="form-group"><label>Nom du gérant</label><input class="form-control" id="acc-nom" placeholder="Ex : LAURENA"></div>
+            <div class="form-group"><label>Adresse e-mail (pour récupération de compte)</label><input class="form-control" id="acc-email" placeholder="Ex : laurena@digitalpress.cm"></div>
+            <div class="form-group"><label>Numéro de téléphone (pour récupération de compte)</label><input class="form-control" id="acc-tel" placeholder="Ex : 6XX XX XX XX"></div>
+            <button class="btn btn-outline btn-block mb-16" id="save-account-btn"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les informations du compte</button>
+            <hr style="border:none;border-top:1px solid var(--gray-200);margin:16px 0;">
+            <div class="form-group"><label>Mot de passe actuel</label><input type="password" class="form-control" id="acc-current-pwd" placeholder="Mot de passe actuel"></div>
+            <div class="form-group"><label>Nouveau mot de passe</label><input type="password" class="form-control" id="acc-new-pwd" placeholder="Nouveau mot de passe"></div>
+            <button class="btn btn-primary btn-block" id="change-pwd-btn"><i class="fa-solid fa-key"></i> Changer le mot de passe</button>
+          </div>
+
+          <div class="card mb-16">
+            <div class="card-header"><h2><i class="fa-solid fa-building" style="color:var(--navy-800);"></i> Agences</h2></div>
+            <div id="agences-list"></div>
+            <button class="btn btn-outline btn-block mt-16"><i class="fa-solid fa-plus"></i> Ajouter une agence</button>
+          </div>
+
+          <div class="card mb-16">
+            <div class="card-header"><h2><i class="fa-solid fa-bell" style="color:var(--amber-500);"></i> Notifications automatiques</h2></div>
+            <div class="form-group"><label><input type="checkbox" checked> Notification de dépôt</label></div>
+            <div class="form-group"><label><input type="checkbox" checked> Notification "prêt"</label></div>
+            <div class="form-group"><label><input type="checkbox" checked> Rappel de retard (après 5 jours)</label></div>
+            <div class="form-group"><label><input type="checkbox" checked> Promotions & fidélité</label></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2><i class="fa-solid fa-user-tie" style="color:var(--blue-600);"></i> Gestion des employés</h2></div>
+            <p class="text-sm text-muted mb-16">Seul le gérant peut ajouter un employé. Un matricule est généré automatiquement (ex. <strong>DP-emp-000003</strong>) et sert de mot de passe initial — à communiquer à l'employé.</p>
+            <div class="auth-msg" id="emp-msg" style="display:none;padding:10px 14px;border-radius:10px;font-size:12.5px;margin-bottom:14px;"></div>
+            <div class="form-group"><label>Nom complet</label><input class="form-control" id="emp-nom" placeholder="Ex : Paul Nguema"></div>
+            <div class="form-row">
+              <div class="form-group"><label>Poste</label><input class="form-control" id="emp-poste" placeholder="Ex : Agent de réception"></div>
+              <div class="form-group"><label>Agence</label><input class="form-control" id="emp-agence" placeholder="Ex : Agence PK11"></div>
+            </div>
+            <button class="btn btn-primary btn-block mb-16" id="add-emp-btn"><i class="fa-solid fa-user-plus"></i> Ajouter l'employé</button>
+            <div id="emp-created-box" style="display:none;background:var(--green-100);border:1px solid var(--green-500);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;"></div>
+            <hr style="border:none;border-top:1px solid var(--gray-200);margin:16px 0;">
+            <h4 class="mb-16">Employés enregistrés</h4>
+            <div id="employes-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center mt-24">
+        <button class="btn btn-primary" onclick="showToast('Paramètres enregistrés','success')"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les paramètres</button>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Paramètres", subtitle: "Configuration du système DigitalPress", activeKey: "parametres" });
+
+function showAccountMsg(msg, type) {
+  const el = document.getElementById("account-msg");
+  el.style.display = "block";
+  el.style.background = type === "error" ? "var(--red-100)" : "var(--green-100)";
+  el.style.color = type === "error" ? "var(--red-500)" : "var(--green-600)";
+  el.textContent = msg;
+  setTimeout(()=>{ el.style.display = "none"; }, 4000);
+}
+
+let gerantAccount = null;
+
+async function loadAccount() {
+  gerantAccount = await getGerantAccount();
+  if (gerantAccount) {
+    document.getElementById("acc-nom").value = gerantAccount.nom || "";
+    document.getElementById("acc-email").value = gerantAccount.email || "";
+    document.getElementById("acc-tel").value = gerantAccount.telephone || "";
+  }
+}
+
+document.getElementById("save-account-btn").addEventListener("click", async () => {
+  if (!gerantAccount) return;
+  const nom = document.getElementById("acc-nom").value.trim();
+  const email = document.getElementById("acc-email").value.trim();
+  const tel = document.getElementById("acc-tel").value.trim();
+  if (!nom) { showAccountMsg("Le nom du gérant est requis.", "error"); return; }
+  await fetch(`tables/compte_gerant/${gerantAccount.id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nom, email, telephone: tel })
+  });
+  gerantAccount.nom = nom; gerantAccount.email = email; gerantAccount.telephone = tel;
+  showAccountMsg("Informations du compte mises à jour.", "success");
+  showToast("Compte mis à jour", "success");
+});
+
+document.getElementById("change-pwd-btn").addEventListener("click", async () => {
+  if (!gerantAccount) return;
+  const current = document.getElementById("acc-current-pwd").value;
+  const next = document.getElementById("acc-new-pwd").value;
+  if (current !== gerantAccount.mot_de_passe) { showAccountMsg("Le mot de passe actuel est incorrect.", "error"); return; }
+  if (!next || next.length < 6) { showAccountMsg("Le nouveau mot de passe doit contenir au moins 6 caractères.", "error"); return; }
+  await fetch(`tables/compte_gerant/${gerantAccount.id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mot_de_passe: next })
+  });
+  gerantAccount.mot_de_passe = next;
+  document.getElementById("acc-current-pwd").value = "";
+  document.getElementById("acc-new-pwd").value = "";
+  showAccountMsg("Mot de passe changé avec succès.", "success");
+  showToast("Mot de passe mis à jour", "success");
+});
+
+function showEmpMsg(msg, type) {
+  const el = document.getElementById("emp-msg");
+  el.style.display = "block";
+  el.style.background = type === "error" ? "var(--red-100)" : "var(--green-100)";
+  el.style.color = type === "error" ? "var(--red-500)" : "var(--green-600)";
+  el.textContent = msg;
+  setTimeout(()=>{ el.style.display = "none"; }, 4000);
+}
+
+async function renderEmployesList() {
+  const employes = await apiList("employes");
+  document.getElementById("employes-list").innerHTML = employes.length ? employes.map(e => `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:linear-gradient(135deg,#22a06b,#1c8a5c);"><i class="fa-solid fa-user-tie"></i></div>
+      <div class="order-info"><h4>${e.nom} <span class="text-muted text-sm">· ${e.id}</span></h4><div class="order-meta"><span>${e.poste||''}</span><span>${e.agence||''}</span></div></div>
+      <div class="order-right"><span class="chip ${e.actif!==false?'chip-green':'chip-red'}">${e.actif!==false?'Actif':'Inactif'}</span></div>
+    </div>`).join("") : `<div class="empty-state">Aucun employé enregistré</div>`;
+}
+
+document.getElementById("add-emp-btn").addEventListener("click", async () => {
+  const nom = document.getElementById("emp-nom").value.trim();
+  const poste = document.getElementById("emp-poste").value.trim();
+  const agence = document.getElementById("emp-agence").value.trim();
+  if (!nom) { showEmpMsg("Le nom de l'employé est requis.", "error"); return; }
+  const created = await createEmployee({ nom, poste, agence });
+  document.getElementById("emp-nom").value = "";
+  document.getElementById("emp-poste").value = "";
+  document.getElementById("emp-agence").value = "";
+  const box = document.getElementById("emp-created-box");
+  box.style.display = "block";
+  box.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--green-600);"></i> Employé <strong>${nom}</strong> ajouté ! Matricule (identifiant + mot de passe initial) : <strong>${created.id}</strong>. Communiquez-le à l'employé pour sa première connexion.`;
+  showToast("Employé ajouté", "success");
+  renderEmployesList();
+});
+
+async function init() {
+  await loadAccount();
+  const agences = await apiList("agences");
+  document.getElementById("agences-list").innerHTML = agences.map(a => `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:linear-gradient(135deg,#4d78f2,#2f5fe0);"><i class="fa-solid fa-building"></i></div>
+      <div class="order-info"><h4>${a.nom}</h4><div class="order-meta"><span>${a.ville}</span><span>${a.type}</span></div></div>
+      <div class="order-right"><span class="text-sm text-muted">${a.responsable}</span></div>
+    </div>`).join("");
+  await renderEmployesList();
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clients — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-16">
+        <div class="flex-between gap-16" style="flex-wrap:wrap;">
+          <div class="search-box" style="flex:1;min-width:240px;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="search-input" class="form-control" placeholder="Rechercher un client par nom ou téléphone...">
+          </div>
+          <button class="btn btn-primary" onclick="openNewClientModal()"><i class="fa-solid fa-user-plus"></i> Nouveau client</button>
+        </div>
+      </div>
+
+      <div class="table-wrap card">
+        <table class="data-table">
+          <thead>
+            <tr><th>Client</th><th>Téléphone</th><th>Visites</th><th>Total dépensé</th><th>Points fidélité</th><th>Préférences</th><th></th></tr>
+          </thead>
+          <tbody id="clients-tbody"></tbody>
+        </table>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Modal nouveau client -->
+<div class="modal-overlay" id="new-client-modal">
+  <div class="modal-box" style="position:relative;">
+    <button class="modal-close" onclick="closeModal('new-client-modal')">&times;</button>
+    <h3 class="mb-16"><i class="fa-solid fa-user-plus"></i> Nouveau client</h3>
+    <div class="form-group"><label>Nom complet</label><input class="form-control" id="modal-nom" placeholder="Ex : Mme Ngono"></div>
+    <div class="form-group"><label>Téléphone</label><input class="form-control" id="modal-tel" placeholder="6XX XX XX XX"></div>
+    <div class="form-group"><label>E-mail (optionnel)</label><input class="form-control" id="modal-email" placeholder="Ex : client@mail.com"></div>
+    <div class="form-group"><label>Préférences de lavage</label><input class="form-control" id="modal-pref" placeholder="Ex : Lavage délicat, sans parfum"></div>
+    <p class="text-sm text-muted">Le client pourra créer son propre mot de passe et accéder à son espace via la page d'inscription.</p>
+    <button class="btn btn-primary btn-block" onclick="createClient()">Créer le client</button>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Clients", subtitle: "Fiches clients complètes avec historique et fidélité", activeKey: "clients" });
+
+let allClients = [];
+
+function rowHtml(c) {
+  return `
+  <tr>
+    <td>
+      <div class="flex gap-12" style="align-items:center;">
+        <div class="avatar-circle" style="width:36px;height:36px;font-size:13px;">${initials(c.nom)}</div>
+        <a href="client-detail.html?code=${c.code}" style="font-weight:600;color:var(--navy-900);">${c.nom}</a>
+      </div>
+    </td>
+    <td>${c.telephone||"-"}</td>
+    <td>${c.visites||0}</td>
+    <td>${fmtMoney(c.total_depense)}</td>
+    <td><span class="chip chip-green"><i class="fa-solid fa-star"></i> ${c.points_fidelite||0} pts</span></td>
+    <td class="text-sm text-muted">${c.preferences||"-"}</td>
+    <td>
+      <div class="flex gap-8">
+        <a href="client-detail.html?code=${c.code}" class="btn btn-outline btn-sm">Fiche</a>
+        <a href="https://wa.me/?text=Bonjour ${encodeURIComponent(c.nom)}" target="_blank" class="btn btn-icon btn-sm" style="background:#25D366;color:#fff;"><i class="fa-brands fa-whatsapp"></i></a>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function render() {
+  const search = document.getElementById("search-input").value.toLowerCase();
+  const filtered = allClients.filter(c => !search || c.nom.toLowerCase().includes(search) || (c.telephone||"").includes(search));
+  document.getElementById("clients-tbody").innerHTML = filtered.map(rowHtml).join("") || `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-users"></i>Aucun client trouvé</div></td></tr>`;
+}
+document.getElementById("search-input").addEventListener("input", render);
+
+function openNewClientModal(){ document.getElementById("new-client-modal").classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+
+async function createClient() {
+  const nom = document.getElementById("modal-nom").value.trim();
+  const tel = document.getElementById("modal-tel").value.trim();
+  const email = document.getElementById("modal-email").value.trim();
+  const pref = document.getElementById("modal-pref").value.trim();
+  if (!nom) { showToast("Le nom est requis", "error"); return; }
+  const code = "CLI-" + String(allClients.length + 1).padStart(3,"0");
+  const client = await apiCreate("clients", { id: code, code, nom, telephone: tel, email, mot_de_passe:"", points_fidelite:0, total_depense:0, visites:0, preferences: pref, qr_id: code });
+  allClients.push(client);
+  render();
+  closeModal("new-client-modal");
+  showToast("Client créé avec succès", "success");
+}
+
+async function init() {
+  allClients = await apiList("clients");
+  render();
+}
+init();
+</script>
+</body>
+</html>

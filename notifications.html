@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notifications WhatsApp — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-24">
+        <div class="card-header"><h2><i class="fa-brands fa-whatsapp" style="color:#25D366;"></i> Modèles de messages automatiques</h2></div>
+        <div class="grid-3" id="templates-grid"></div>
+      </div>
+
+      <div class="section-grid">
+        <div class="card">
+          <div class="card-header"><h2><i class="fa-solid fa-list" style="color:var(--navy-800);"></i> Journal des notifications</h2></div>
+          <div id="notif-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Aperçu conversation</h3></div>
+          <div class="phone-frame" style="width:100%;">
+            <div class="phone-screen" style="height:520px;">
+              <div class="phone-topbar">
+                <div class="flex gap-12" style="align-items:center;">
+                  <i class="fa-solid fa-arrow-left"></i>
+                  <div class="avatar-circle" style="width:32px;height:32px;font-size:12px;background:#25D366;"><i class="fa-solid fa-shirt"></i></div>
+                  <div>
+                    <div style="font-size:13px;font-weight:600;">DigitalPress</div>
+                    <div style="font-size:10px;color:#9aa6da;">en ligne</div>
+                  </div>
+                </div>
+                <div class="flex gap-16"><i class="fa-solid fa-phone"></i><i class="fa-solid fa-ellipsis-vertical"></i></div>
+              </div>
+              <div class="phone-body" id="wa-preview" style="background:#e5ddd5;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Notifications WhatsApp", subtitle: "Messages automatiques intelligents envoyés aux clients", activeKey: "notifications" });
+
+const templates = [
+  { type:"Dépôt", icon:"fa-inbox", color:"#4d78f2", text:"Bonjour. Votre dépôt a été enregistré. Numéro : DP-2026-000125" },
+  { type:"Prêt", icon:"fa-box-open", color:"#28c46f", text:"Vos vêtements sont prêts. Vous pouvez venir les récupérer à votre convenance." },
+  { type:"Retard", icon:"fa-clock", color:"#e5484d", text:"Vos vêtements sont disponibles depuis 5 jours. Merci de passer les récupérer." },
+  { type:"Promotion", icon:"fa-tag", color:"#f5a623", text:"Vous bénéficiez de 15 % de réduction cette semaine sur tous vos dépôts." },
+  { type:"Fidélité", icon:"fa-award", color:"#9169ec", text:"Félicitations. Vous venez d'obtenir un lavage gratuit grâce à vos points fidélité." },
+];
+
+document.getElementById("templates-grid").innerHTML = templates.map(t => `
+  <div class="card" style="background:var(--gray-50);">
+    <div class="f-icon" style="background:${t.color};margin-bottom:12px;"><i class="fa-solid ${t.icon}"></i></div>
+    <h4 style="margin:0 0 8px;">${t.type}</h4>
+    <p class="text-sm text-muted">${t.text}</p>
+    <span class="chip chip-green mt-8"><i class="fa-solid fa-bolt"></i> Envoi automatique</span>
+  </div>`).join("");
+
+async function init() {
+  const notifs = await apiList("notifications");
+  notifs.sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  document.getElementById("notif-list").innerHTML = notifs.map(n => `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:#25D366;"><i class="fa-brands fa-whatsapp"></i></div>
+      <div class="order-info">
+        <h4>${n.client_nom} <span class="chip" style="margin-left:6px;">${n.type}</span></h4>
+        <div class="order-meta"><span>${n.message.slice(0,70)}${n.message.length>70?'...':''}</span></div>
+        <div class="text-sm text-muted mt-8">${fmtDateTime(n.date)}</div>
+      </div>
+      <div class="order-right">
+        <span class="badge ${n.statut==='Envoyé'?'badge-pret':'badge-attente'}">${n.statut}</span>
+      </div>
+    </div>`).join("") || `<div class="empty-state">Aucune notification</div>`;
+
+  document.getElementById("wa-preview").innerHTML = notifs.slice(0,6).reverse().map(n => `
+    <div class="wa-bubble in">${n.message}<span class="wa-time">${new Date(n.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span></div>
+  `).join("") || `<div class="empty-state">Aucun message</div>`;
+}
+init();
+</script>
+</body>
+</html>

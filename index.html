@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DigitalPress — Plateforme intelligente de gestion et de traçabilité des pressings</title>
+<meta name="description" content="DigitalPress transforme la gestion d'un pressing : commandes, QR Code de traçabilité, contrôle qualité, notifications WhatsApp et espace client.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body{background:#fff;}
+  .hero-visual{
+    margin-top:50px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+    border-radius:20px;padding:22px;backdrop-filter:blur(6px);max-width:900px;
+  }
+  .hero-cta{display:flex;gap:14px;flex-wrap:wrap;}
+  .stat-strip{display:flex;gap:40px;margin-top:40px;flex-wrap:wrap;}
+  .stat-strip div strong{font-size:26px;color:#fff;display:block;}
+  .stat-strip div span{font-size:12.5px;color:#9aa6da;}
+  .qr-diagram{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
+  .qr-diagram .qd-box{
+    background:#fff;border:1.5px solid var(--gray-200);border-radius:14px;padding:16px 18px;text-align:center;
+    min-width:150px;box-shadow:var(--shadow-sm);
+  }
+  .qr-diagram .qd-box i{font-size:22px;color:var(--blue-600);margin-bottom:8px;display:block;}
+  .qr-diagram .qd-arrow{color:var(--gray-300);font-size:20px;}
+  .persona-tabs{display:flex;justify-content:center;gap:12px;margin-bottom:34px;flex-wrap:wrap;}
+  .persona-tab{padding:10px 20px;border-radius:999px;border:1.5px solid var(--gray-200);font-weight:600;font-size:13.5px;background:#fff;color:var(--gray-700);}
+  .persona-tab.active{background:var(--navy-900);color:#fff;border-color:var(--navy-900);}
+</style>
+</head>
+<body>
+
+<nav class="landing-nav">
+  <a href="index.html" style="display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;">
+    <div class="logo-icon" style="width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4d78f2,#9169ec);display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fa-solid fa-shirt"></i></div>
+    DigitalPress
+  </a>
+  <div class="nav-links">
+    <a href="#modules">Modules</a>
+    <a href="#parcours">Parcours QR</a>
+    <a href="#personas">Utilisateurs</a>
+    <a href="#vision">Vision</a>
+  </div>
+  <a href="dashboard.html" class="btn btn-primary btn-sm">Accéder au Dashboard <i class="fa-solid fa-arrow-right"></i></a>
+</nav>
+
+<header class="landing-hero">
+  <span class="pill-tag"><i class="fa-solid fa-sparkles"></i> Nouvelle vision du projet 2026</span>
+  <h1>DigitalPress, la <span>plateforme intelligente</span><br>de gestion et de traçabilité des pressings</h1>
+  <p class="lead">Fini les cahiers et les feuilles Excel dispersées. DigitalPress unifie la gestion opérationnelle, la traçabilité par QR Code, le contrôle qualité et l'expérience client — avec une application pour le personnel, un tableau de bord pour le gérant, et un espace client mobile.</p>
+  <div class="hero-cta">
+    <a href="login.html" class="btn btn-primary"><i class="fa-solid fa-right-to-bracket"></i> Se connecter</a>
+    <a href="inscription-client.html" class="btn btn-outline" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.35);"><i class="fa-solid fa-user-plus"></i> Créer un compte client</a>
+  </div>
+  <div class="stat-strip">
+    <div><strong>3</strong><span>Modules innovants</span></div>
+    <div><strong>1</strong><span>QR Code par client / commande</span></div>
+    <div><strong>+15</strong><span>Écrans fonctionnels</span></div>
+    <div><strong>100%</strong><span>Traçabilité multi-agences</span></div>
+  </div>
+</header>
+
+<section class="landing-section" id="personas">
+  <div class="section-title">
+    <span class="pill-tag">Une plateforme, trois usages</span>
+    <h2>Conçu pour chaque acteur du pressing</h2>
+    <p>DigitalPress ne se limite plus à un logiciel de caisse : c'est un écosystème complet.</p>
+  </div>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#4d78f2,#2f5fe0);"><i class="fa-solid fa-user-tie"></i></div>
+      <h3>Le gérant</h3>
+      <p>Un tableau de bord dynamique avec toutes les statistiques du jour, les rapports quotidiens/mensuels/annuels et la vue financière multi-agences, plus un accès rapide à toutes les pages du système.</p>
+      <a href="login.html" class="btn btn-outline btn-sm mt-16">Se connecter</a>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#28c46f,#1fae63);"><i class="fa-solid fa-people-carry-box"></i></div>
+      <h3>L'employé</h3>
+      <p>Un accès limité aux commandes et aux clients : création de dépôts, suivi des statuts. Ajouté uniquement par le gérant, avec un matricule auto-généré servant de mot de passe initial.</p>
+      <a href="login.html" class="btn btn-outline btn-sm mt-16">Se connecter</a>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#9169ec,#7c4fe0);"><i class="fa-solid fa-mobile-screen-button"></i></div>
+      <h3>Le client</h3>
+      <p>Suivi en temps réel de ses commandes, QR Code personnel unique, historique, points de fidélité et notifications visibles sur son téléphone.</p>
+      <a href="inscription-client.html" class="btn btn-outline btn-sm mt-16">Créer un compte</a>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section alt" id="modules">
+  <div class="section-title">
+    <span class="pill-tag">Modules du système</span>
+    <h2>Tout ce qu'il faut pour piloter un pressing moderne</h2>
+    <p>Chaque écran résout un problème identifié lors de l'enquête terrain.</p>
+  </div>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#4d78f2,#2f5fe0);"><i class="fa-solid fa-gauge-high"></i></div>
+      <h3>Dashboard dynamique</h3>
+      <p>Clients du jour, dépôts, vêtements prêts, retards, recettes et notifications en un coup d'œil.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#ffc158,#f5a623);"><i class="fa-solid fa-hanger"></i></div>
+      <h3>Commandes & QR Code</h3>
+      <p>Chaque commande affiche photo client, QR Code, statut coloré automatique et détail complet des vêtements.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#28c46f,#1fae63);"><i class="fa-solid fa-plus-circle"></i></div>
+      <h3>Nouvelle commande guidée</h3>
+      <p>Un assistant en 6 étapes intégré directement à la page Commandes : client, vêtements, détails, lavage, paiement, génération d'un QR Code unique + facture.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#9169ec,#7c4fe0);"><i class="fa-solid fa-users"></i></div>
+      <h3>Fiches clients enrichies</h3>
+      <p>Historique, dépenses totales, fidélité, préférences de lavage, appel, WhatsApp et promotions.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#ff7a7f,#e5484d);"><i class="fa-solid fa-map-location-dot"></i></div>
+      <h3>Localisation du vêtement <span class="new-badge">Nouveau</span></h3>
+      <p>Suivez le trajet exact d'une commande entre agences, du dépôt jusqu'au retrait.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#1c2f7a,#0d1a4d);"><i class="fa-solid fa-clipboard-check"></i></div>
+      <h3>Contrôle qualité <span class="new-badge">Nouveau</span></h3>
+      <p>Aucun vêtement n'est remis sans validation de propreté et de conformité aux instructions du client.</p>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="parcours">
+  <div class="section-title">
+    <span class="pill-tag">Traçabilité par QR Code</span>
+    <h2>Un seul QR Code par client / commande</h2>
+    <p>Pour éviter de surcharger les employés (ex. un client déposant 30 vêtements), DigitalPress génère un unique QR Code par dépôt, quel que soit le nombre de vêtements.</p>
+  </div>
+  <div class="grid-2" style="max-width:1100px;margin:0 auto 40px;">
+    <div class="card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#4d78f2,#2f5fe0);margin-bottom:14px;"><i class="fa-solid fa-qrcode"></i></div>
+      <h3>Un QR Code unique par commande</h3>
+      <p class="text-muted text-sm">Envoyé au client par WhatsApp et imprimé sur le reçu. Il encode l'identifiant de la commande (ex. <code>DP-2026-000125</code>), le nom du client et le détail complet de chaque vêtement (type, couleur, taille, état, défauts, préférences).</p>
+    </div>
+    <div class="card">
+      <div class="f-icon" style="background:linear-gradient(135deg,#28c46f,#1fae63);margin-bottom:14px;"><i class="fa-solid fa-shirt"></i></div>
+      <h3>Moins de travail pour l'employé</h3>
+      <p class="text-muted text-sm">Fini l'impression d'un QR Code par vêtement. Un client qui dépose 30 habits n'a besoin que d'un seul QR Code à scanner pour retrouver toute sa commande.</p>
+    </div>
+  </div>
+  <div class="qr-diagram">
+    <div class="qd-box"><i class="fa-solid fa-user-plus"></i>Nouvelle commande</div>
+    <i class="fa-solid fa-arrow-right qd-arrow"></i>
+    <div class="qd-box"><i class="fa-solid fa-hashtag"></i>Numéro unique généré</div>
+    <i class="fa-solid fa-arrow-right qd-arrow"></i>
+    <div class="qd-box"><i class="fa-solid fa-qrcode"></i>Un seul QR Code (commande + vêtements)</div>
+    <i class="fa-solid fa-arrow-right qd-arrow"></i>
+    <div class="qd-box"><i class="fa-solid fa-route"></i>Suivi multi-agences</div>
+    <i class="fa-solid fa-arrow-right qd-arrow"></i>
+    <div class="qd-box"><i class="fa-solid fa-clipboard-check"></i>Contrôle qualité</div>
+    <i class="fa-solid fa-arrow-right qd-arrow"></i>
+    <div class="qd-box"><i class="fa-solid fa-hand-holding"></i>Retrait client</div>
+  </div>
+  <div class="text-center mt-24">
+    <a href="fiche-reception.html" class="btn btn-navy">Voir la fiche de réception avec QR Code <i class="fa-solid fa-arrow-right"></i></a>
+  </div>
+</section>
+
+<section class="landing-section alt" id="vision">
+  <div class="section-title">
+    <span class="pill-tag">Notre recommandation</span>
+    <h2>D'un simple logiciel de gestion à une plateforme de confiance</h2>
+  </div>
+  <div style="max-width:800px;margin:0 auto;">
+    <div class="journey-step">
+      <div class="jnum">1</div>
+      <div><h4>Application personnel</h4><p>Gestion des commandes, QR Code, localisation entre agences et contrôle qualité avant remise.</p></div>
+    </div>
+    <div class="journey-step">
+      <div class="jnum">2</div>
+      <div><h4>Tableau de bord gérant</h4><p>Statistiques en temps réel, rapports quotidien/mensuel/annuel, vue financière multi-agences et employés.</p></div>
+    </div>
+    <div class="journey-step">
+      <div class="jnum">3</div>
+      <div><h4>Espace client</h4><p>Suivi de ses vêtements, QR Code personnel, historique, fidélité et offres promotionnelles — accessible depuis un téléphone.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><i class="fa-solid fa-shirt"></i> DigitalPress</h4>
+      <p style="max-width:280px;color:#8f9bd6;">Plateforme intelligente de gestion et de traçabilité des pressings — Cameroun.</p>
+    </div>
+    <div>
+      <h4>Pilotage</h4>
+      <ul>
+        <li><a href="dashboard.html">Tableau de bord</a></li>
+        <li><a href="admin.html">Admin & finances</a></li>
+        <li><a href="rapports.html">Rapports</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Exploitation</h4>
+      <ul>
+        <li><a href="commandes.html">Commandes</a></li>
+        <li><a href="clients.html">Clients</a></li>
+        <li><a href="paiements.html">Paiements</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Innovation</h4>
+      <ul>
+        <li><a href="localisation.html">Localisation</a></li>
+        <li><a href="controle-qualite.html">Contrôle qualité</a></li>
+        <li><a href="espace-client.html">Espace client</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 DigitalPress — Projet de fin d'études. Tous droits réservés.</div>
+</footer>
+
+</body>
+</html>

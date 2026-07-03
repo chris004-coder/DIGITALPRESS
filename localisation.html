@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Localisation du vêtement — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-24" style="background:linear-gradient(135deg,var(--navy-900),var(--navy-800));color:#fff;">
+        <div class="flex gap-12" style="align-items:center;">
+          <i class="fa-solid fa-map-location-dot" style="font-size:26px;color:#7cc4ff;"></i>
+          <div>
+            <strong>Module « Localiser le vêtement »</strong>
+            <p style="margin:4px 0 0;color:#c3cbf0;font-size:13px;">Résout le problème des vêtements qui circulent entre plusieurs agences. Sélectionnez une commande pour voir son trajet exact.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-24">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="order-search" class="form-control" placeholder="Rechercher un numéro de commande ou un nom de client...">
+        </div>
+        <div id="order-suggestions" class="mt-16"></div>
+      </div>
+
+      <div id="location-detail"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Localisation du vêtement", subtitle: "Suivez le trajet exact d'une commande entre les agences", activeKey: "localisation" });
+
+let allOrders = [];
+const params = new URLSearchParams(window.location.search);
+
+function agenceIcon(name) {
+  return "fa-building";
+}
+
+function renderDetail(order) {
+  const parcours = order.parcours || [];
+  const currentIndex = parcours.length - 1;
+  document.getElementById("location-detail").innerHTML = `
+    <div class="card">
+      <div class="flex-between mb-24" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h3 style="margin:0;">${order.client_nom} · ${order.numero}</h3>
+          <span class="text-muted text-sm">${order.nb_vetements} vêtement(s) · Lavage ${order.type_lavage}</span>
+        </div>
+        ${statutBadge(order.statut)}
+      </div>
+
+      <div class="card" style="background:var(--gray-50);margin-bottom:20px;">
+        <div class="flex gap-8" style="align-items:center;flex-wrap:wrap;font-size:15px;">
+          <i class="fa-solid fa-location-crosshairs" style="color:var(--blue-600);"></i>
+          <strong>Position actuelle : ${order.agence_actuelle}</strong>
+        </div>
+      </div>
+
+      <div class="timeline">
+        ${parcours.map((ag,i)=>`
+          ${i>0 ? `<div class="timeline-line ${i<=currentIndex?'done':''}"></div>` : ""}
+          <div class="timeline-step ${i<currentIndex?'done':i===currentIndex?'current':''}">
+            <div class="dot"><i class="fa-solid ${agenceIcon(ag)}"></i></div>
+            <span>${ag}</span>
+            <small>Étape ${i+1}</small>
+          </div>`).join("")}
+      </div>
+
+      <div class="grid-3 mt-24">
+        ${parcours.map((ag,i)=>`
+          <div class="card">
+            <div class="flex gap-8" style="align-items:center;">
+              <div class="avatar-circle" style="width:34px;height:34px;font-size:13px;background:${i<currentIndex?'linear-gradient(135deg,#28c46f,#1fae63)':i===currentIndex?'linear-gradient(135deg,#4d78f2,#2f5fe0)':'var(--gray-300)'};"><i class="fa-solid ${agenceIcon(ag)}"></i></div>
+              <strong class="text-sm">${ag}</strong>
+            </div>
+            <div class="text-sm text-muted mt-8">${i<currentIndex ? 'Étape terminée' : i===currentIndex ? 'En cours actuellement' : 'À venir'}</div>
+          </div>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderSuggestions(filter="") {
+  const list = allOrders.filter(o => !filter || o.numero.toLowerCase().includes(filter.toLowerCase()) || o.client_nom.toLowerCase().includes(filter.toLowerCase()));
+  document.getElementById("order-suggestions").innerHTML = list.slice(0,5).map(o => `
+    <div class="order-card mb-16" data-numero="${o.numero}">
+      <div class="avatar-circle">${initials(o.client_nom)}</div>
+      <div class="order-info"><h4>${o.client_nom} · ${o.numero}</h4><div class="order-meta"><span><i class="fa-solid fa-location-dot"></i> ${o.agence_actuelle}</span></div></div>
+      <div class="order-right">${statutBadge(o.statut)}</div>
+    </div>`).join("");
+  document.querySelectorAll("#order-suggestions .order-card").forEach(el => el.addEventListener("click", () => {
+    const order = allOrders.find(o => o.numero === el.dataset.numero);
+    renderDetail(order);
+  }));
+}
+
+document.getElementById("order-search").addEventListener("input", (e) => renderSuggestions(e.target.value));
+
+async function init() {
+  allOrders = await apiList("commandes");
+  renderSuggestions();
+  const targetNumero = params.get("numero");
+  const target = targetNumero ? allOrders.find(o=>o.numero===targetNumero) : allOrders[0];
+  if (target) renderDetail(target);
+}
+init();
+</script>
+</body>
+</html>

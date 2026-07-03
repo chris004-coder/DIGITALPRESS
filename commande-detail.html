@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Détail commande — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <a href="commandes.html" class="btn btn-ghost btn-sm mb-16"><i class="fa-solid fa-arrow-left"></i> Retour aux commandes</a>
+
+      <div id="order-content"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Détail de la commande", subtitle: "Vêtements, paiement, historique et QR Code unique", activeKey: "commandes" });
+
+const params = new URLSearchParams(window.location.search);
+const numero = params.get("numero");
+
+const STEP_ORDER = ["en_attente","pret","retire"];
+const STEP_LABELS = { en_attente:"En attente", pret:"Prêt", retire:"Retiré" };
+const STEP_ICONS = { en_attente:"fa-inbox", pret:"fa-box-open", retire:"fa-circle-check" };
+
+let currentOrder = null;
+let currentGarments = [];
+
+async function init() {
+  if (!numero) { document.getElementById("order-content").innerHTML = "<div class='empty-state'>Commande introuvable</div>"; return; }
+  const [commandes, vetementsAll] = await Promise.all([apiList("commandes"), apiList("vetements")]);
+  const order = commandes.find(c => c.numero === numero);
+  if (!order) { document.getElementById("order-content").innerHTML = "<div class='empty-state'>Commande introuvable</div>"; return; }
+  const garments = vetementsAll.filter(v => v.commande_numero === numero);
+  currentOrder = order;
+  currentGarments = garments;
+
+  const currentIdx = STEP_ORDER.indexOf(order.statut);
+  const timelineHtml = STEP_ORDER.map((st, i) => `
+    ${i>0 ? `<div class="timeline-line ${i<=currentIdx ? 'done':''}"></div>` : ""}
+    <div class="timeline-step ${i<currentIdx ? 'done' : i===currentIdx ? 'current':''}">
+      <div class="dot"><i class="fa-solid ${STEP_ICONS[st]}"></i></div>
+      <span>${STEP_LABELS[st]}</span>
+    </div>`).join("");
+
+  const parcoursHtml = (order.parcours||[]).map((ag,i)=>`
+    ${i>0 ? '<i class="fa-solid fa-arrow-right" style="color:var(--gray-300);"></i>' : ''}
+    <span class="chip"><i class="fa-solid fa-location-dot"></i> ${ag}</span>`).join(" ");
+
+  const garmentsHtml = garments.map(g => `
+    <div class="card" style="margin-bottom:14px;">
+      <div class="flex-between mb-16" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <h4 style="margin:0;">${g.type_vetement}</h4>
+          <div class="text-sm text-muted mt-8">${g.couleur||""} ${g.marque? '· '+g.marque:''} ${g.taille? '· Taille '+g.taille:''}</div>
+        </div>
+        ${statutBadge(g.statut)}
+      </div>
+      <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+        ${(g.defauts||[]).map(d=>`<span class="chip chip-red"><i class="fa-solid fa-triangle-exclamation"></i> ${d}</span>`).join("")}
+        ${(g.preferences||[]).map(p=>`<span class="chip chip-green"><i class="fa-solid fa-check"></i> ${p}</span>`).join("")}
+      </div>
+      ${g.observations ? `<p class="text-sm text-muted mt-16"><i class="fa-solid fa-note-sticky"></i> ${g.observations}</p>` : ""}
+      <div class="flex-between mt-16">
+        <span class="text-sm ${g.controle_qualite ? '' : 'text-muted'}">
+          <i class="fa-solid ${g.controle_qualite ? 'fa-clipboard-check' : 'fa-clipboard'}" style="color:${g.controle_qualite?'var(--green-600)':'var(--gray-400)'};"></i>
+          ${g.controle_qualite ? 'Contrôle qualité validé' : 'Contrôle qualité non fait'}
+        </span>
+        <a href="controle-qualite.html?numero=${order.numero}" class="btn btn-outline btn-sm">Contrôler</a>
+      </div>
+    </div>`).join("") || `<div class="empty-state"><i class="fa-solid fa-shirt"></i>Aucun vêtement enregistré</div>`;
+
+  const nextStatut = STEP_ORDER[currentIdx + 1];
+  const statutActionsHtml = nextStatut ? `
+    <button class="btn btn-primary btn-block" onclick="advanceStatut('${nextStatut}')">
+      <i class="fa-solid fa-arrow-right"></i> Faire passer au statut « ${STEP_LABELS[nextStatut]} »
+    </button>` : `<div class="text-sm text-muted text-center"><i class="fa-solid fa-circle-check" style="color:var(--green-600);"></i> Commande retirée, cycle terminé</div>`;
+
+  document.getElementById("order-content").innerHTML = `
+    <div class="section-grid">
+      <div>
+        <div class="card mb-16">
+          <div class="flex-between" style="flex-wrap:wrap;gap:16px;">
+            <div class="flex gap-16" style="align-items:center;">
+              <div class="avatar-circle" style="width:60px;height:60px;font-size:20px;">${initials(order.client_nom)}</div>
+              <div>
+                <h2 style="margin:0;">${order.client_nom}</h2>
+                <div class="text-muted text-sm mt-8"><i class="fa-solid fa-phone"></i> ${order.client_telephone} · N° ${order.numero}</div>
+              </div>
+            </div>
+            ${statutBadge(order.statut)}
+          </div>
+          <div class="grid-3 mt-24">
+            <div><div class="text-sm text-muted">Date de dépôt</div><strong>${fmtDate(order.date_depot)}</strong></div>
+            <div><div class="text-sm text-muted">Retrait prévu</div><strong>${fmtDate(order.date_retrait_prevue)}</strong></div>
+            <div><div class="text-sm text-muted">Type de lavage</div><strong>${order.type_lavage}</strong></div>
+          </div>
+        </div>
+
+        <div class="card mb-16">
+          <div class="card-header"><h3><i class="fa-solid fa-route" style="color:var(--blue-600);"></i> Suivi & localisation</h3>
+            <a href="localisation.html?numero=${order.numero}" class="btn btn-outline btn-sm">Vue détaillée</a>
+          </div>
+          <div class="timeline">${timelineHtml}</div>
+          <div class="flex gap-8 mt-16" style="flex-wrap:wrap;align-items:center;">
+            <span class="text-sm text-muted">Parcours agences :</span> ${parcoursHtml}
+          </div>
+          <div class="mt-16">${statutActionsHtml}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="fa-solid fa-shirt" style="color:var(--purple-600);"></i> Vêtements de la commande (${garments.length})</h3></div>
+          ${garmentsHtml}
+        </div>
+      </div>
+
+      <div>
+        <div class="card mb-16 text-center">
+          <h3 class="mb-16">QR Code unique de la commande</h3>
+          <div class="qr-box">
+            <div id="qrcode"></div>
+            <strong>${order.numero}</strong>
+            <span class="text-sm text-muted">Un seul QR pour toute la commande, à présenter au retrait</span>
+          </div>
+          <div class="flex gap-8 mt-16">
+            <a href="fiche-reception.html?numero=${order.numero}" class="btn btn-outline btn-sm btn-block"><i class="fa-solid fa-print"></i> Fiche</a>
+            <button class="btn btn-success btn-sm btn-block" onclick="simulateWA()"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
+          </div>
+        </div>
+
+        <div class="card mb-16">
+          <div class="card-header"><h3><i class="fa-solid fa-money-bill-wave" style="color:var(--green-600);"></i> Paiement</h3></div>
+          <div class="flex-between mb-16"><span class="text-muted text-sm">Montant total</span><strong>${fmtMoney(order.montant_total)}</strong></div>
+          <div class="flex-between mb-16"><span class="text-muted text-sm">Montant payé</span><strong style="color:var(--green-600);">${fmtMoney(order.montant_paye)}</strong></div>
+          <div class="flex-between mb-16"><span class="text-muted text-sm">Reste à payer</span><strong style="color:${order.montant_total-order.montant_paye>0?'var(--red-500)':'var(--green-600)'};">${fmtMoney(order.montant_total-order.montant_paye)}</strong></div>
+          ${order.reduction_pourcentage ? `<div class="flex-between mb-16"><span class="text-muted text-sm">Réduction fidélité</span><strong style="color:var(--amber-500);">-${order.reduction_pourcentage}%</strong></div>` : ""}
+          <div class="flex-between"><span class="text-muted text-sm">Mode</span><span class="chip">${order.mode_paiement}</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--navy-800);"></i> Historique</h3></div>
+          <div class="timeline" style="flex-direction:column;align-items:flex-start;">
+            <div class="text-sm mb-16"><i class="fa-solid fa-circle-check" style="color:var(--green-600);"></i> Commande créée le ${fmtDateTime(order.date_depot)}</div>
+            ${order.controle_qualite ? `<div class="text-sm mb-16"><i class="fa-solid fa-clipboard-check" style="color:var(--green-600);"></i> Contrôle qualité validé</div>` : `<div class="text-sm mb-16 text-muted"><i class="fa-solid fa-clipboard"></i> Contrôle qualité en attente</div>`}
+            ${order.statut==='retire' ? `<div class="text-sm"><i class="fa-solid fa-hand-holding" style="color:var(--gray-600);"></i> Retiré par le client</div>` : `<div class="text-sm text-muted"><i class="fa-solid fa-hourglass-half"></i> Retrait prévu le ${fmtDate(order.date_retrait_prevue)}</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const qrPayload = buildOrderQRPayload(order, garments);
+  renderQRCode("qrcode", qrPayload, 160);
+
+  window.simulateWA = function() {
+    showToast(`Message WhatsApp envoyé à ${order.client_nom} (${order.client_telephone})`, "success");
+  };
+}
+
+/* Fait avancer le statut de la commande (en_attente → pret → retire) et
+   crée une notification visible côté client, notamment pour "prêt". */
+window.advanceStatut = async function(nextStatut) {
+  if (!currentOrder) return;
+  await apiUpdate("commandes", currentOrder.id, { statut: nextStatut });
+  // Met aussi à jour le statut de tous les vêtements de la commande
+  await Promise.all(currentGarments.map(g => apiUpdate("vetements", g.id, { statut: nextStatut })));
+
+  let message = "";
+  if (nextStatut === "pret") {
+    message = `Bonne nouvelle ! Votre commande ${currentOrder.numero} est prête. Vous pouvez venir la récupérer.`;
+  } else if (nextStatut === "retire") {
+    message = `Votre commande ${currentOrder.numero} a été retirée. Merci de votre confiance !`;
+  }
+  if (message) {
+    await apiCreate("notifications", {
+      id: "NOT-" + currentOrder.numero + "-" + nextStatut,
+      client_code: currentOrder.client_code, client_nom: currentOrder.client_nom, telephone: currentOrder.client_telephone,
+      type: nextStatut === "pret" ? "Prêt" : "Retrait", message, date: new Date().toISOString(), statut: "Envoyé", lu: false
+    });
+  }
+  showToast(`Statut mis à jour : ${STEP_LABELS[nextStatut]}`, "success");
+  init();
+};
+
+init();
+</script>
+</body>
+</html>

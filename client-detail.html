@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fiche client — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+      <a href="clients.html" class="btn btn-ghost btn-sm mb-16"><i class="fa-solid fa-arrow-left"></i> Retour aux clients</a>
+      <div id="client-content"></div>
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Fiche client", subtitle: "Historique complet, fidélité et actions rapides", activeKey: "clients" });
+
+const params = new URLSearchParams(window.location.search);
+const code = params.get("code");
+
+async function init() {
+  const [clients, commandes] = await Promise.all([apiList("clients"), apiList("commandes")]);
+  const client = clients.find(c => c.code === code || c.id === code);
+  if (!client) { document.getElementById("client-content").innerHTML = "<div class='empty-state'>Client introuvable</div>"; return; }
+  const history = commandes.filter(c => c.client_code === client.code).sort((a,b)=>new Date(b.date_depot)-new Date(a.date_depot));
+
+  document.getElementById("client-content").innerHTML = `
+    <div class="section-grid">
+      <div>
+        <div class="card mb-16">
+          <div class="flex gap-16" style="align-items:center;">
+            <div class="avatar-circle" style="width:70px;height:70px;font-size:24px;">${initials(client.nom)}</div>
+            <div>
+              <h2 style="margin:0;">${client.nom}</h2>
+              <div class="text-muted text-sm mt-8"><i class="fa-solid fa-phone"></i> ${client.telephone||"-"} · Client depuis ${history.length ? fmtDate(history[history.length-1].date_depot) : "-"}</div>
+            </div>
+          </div>
+          <div class="grid-3 mt-24">
+            <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-coins"></i></div><div class="stat-value">${fmtMoney(client.total_depense)}</div><div class="stat-label">Total dépensé</div></div>
+            <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-repeat"></i></div><div class="stat-value">${client.visites||0}</div><div class="stat-label">Visites</div></div>
+            <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-star"></i></div><div class="stat-value">${client.points_fidelite||0}</div><div class="stat-label">Points fidélité</div></div>
+          </div>
+          <div class="mt-24">
+            <h4 class="mb-16"><i class="fa-solid fa-heart" style="color:var(--red-500);"></i> Préférences de lavage</h4>
+            <span class="chip chip-green">${client.preferences || "Aucune préférence enregistrée"}</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--navy-800);"></i> Historique des commandes (${history.length})</h3></div>
+          ${history.map(o => `
+            <a href="commande-detail.html?numero=${o.numero}" class="order-card mb-16">
+              <div class="avatar-circle"><i class="fa-solid fa-shirt"></i></div>
+              <div class="order-info">
+                <h4>${o.numero}</h4>
+                <div class="order-meta"><span>${o.nb_vetements} vêtement(s)</span><span>Dépôt ${fmtDate(o.date_depot)}</span></div>
+              </div>
+              <div class="order-right">${statutBadge(o.statut)}<div class="order-amount">${fmtMoney(o.montant_total)}</div></div>
+            </a>`).join("") || `<div class="empty-state"><i class="fa-solid fa-inbox"></i>Aucune commande encore</div>`}
+        </div>
+      </div>
+
+      <div>
+        <div class="card mb-16 text-center">
+          <h3 class="mb-16">QR Code personnel</h3>
+          <div class="qr-box"><div id="qrcode"></div><strong>${client.code}</strong></div>
+        </div>
+        <div class="card mb-16">
+          <h3 class="mb-16">Actions rapides</h3>
+          <div class="flex" style="flex-direction:column;gap:10px;">
+            <a href="tel:${client.telephone}" class="btn btn-navy btn-block"><i class="fa-solid fa-phone"></i> Appeler</a>
+            <a href="https://wa.me/?text=${encodeURIComponent('Bonjour '+client.nom+', ceci est un message de DigitalPress.')}" target="_blank" class="btn btn-success btn-block"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+            <button class="btn btn-amber btn-block" onclick="sendPromo()"><i class="fa-solid fa-gift"></i> Envoyer une promotion</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="mb-16"><i class="fa-solid fa-award" style="color:var(--amber-500);"></i> Bonus fidélité</h3>
+          <p class="text-sm text-muted">5 visites min. + 40 000 FCFA dépensés = +10 pts. 60 pts → -15% · 90 pts → -50% · 120 pts → lavage gratuit.</p>
+          <div style="background:var(--gray-100);border-radius:10px;height:10px;overflow:hidden;margin-top:10px;">
+            <div style="height:100%;background:linear-gradient(135deg,var(--amber-500),#ffc158);width:${fideliteProgressPercent(client.points_fidelite||0)}%;"></div>
+          </div>
+          <div class="text-sm text-muted mt-8">${client.points_fidelite||0} / 120 points</div>
+        </div>
+      </div>
+    </div>
+  `;
+  const qrPayload = JSON.stringify({ client: client.nom, code: client.code, telephone: client.telephone, commandes_en_cours: history.filter(o=>o.statut!=='retire').map(o=>o.numero) });
+  renderQRCode("qrcode", qrPayload, 150);
+
+  window.sendPromo = function() {
+    showToast(`Promotion envoyée à ${client.nom} par WhatsApp !`, "success");
+  };
+}
+init();
+</script>
+</body>
+</html>

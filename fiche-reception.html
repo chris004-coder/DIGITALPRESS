@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fiche de réception — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+<style>
+  .receipt{ background:#fff;max-width:720px;margin:0 auto;border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:32px;box-shadow:var(--shadow-sm); }
+  .receipt-head{ display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px dashed var(--gray-200);padding-bottom:20px;margin-bottom:20px; }
+  .check-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .check-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--gray-200);border-radius:8px;font-size:13px;}
+  .check-item i{color:var(--gray-300);}
+  .check-item.checked{background:var(--green-100);border-color:var(--green-500);}
+  .check-item.checked i{color:var(--green-600);}
+  @media print{
+    .sidebar,.topbar,.no-print{display:none !important;}
+    .main-area{margin-left:0 !important;}
+    body{background:#fff;}
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="flex-between mb-16 no-print">
+        <a href="commandes.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i> Retour</a>
+        <button class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Imprimer la fiche</button>
+      </div>
+
+      <div class="receipt" id="receipt-content"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Fiche de réception", subtitle: "Document imprimable avec QR Code, état et préférences", activeKey: "fiche-reception" });
+
+const params = new URLSearchParams(window.location.search);
+const numero = params.get("numero");
+
+async function init() {
+  const [commandes, vetementsAll] = await Promise.all([apiList("commandes"), apiList("vetements")]);
+  const order = numero ? commandes.find(c => c.numero === numero) : commandes[0];
+  if (!order) { document.getElementById("receipt-content").innerHTML = "<div class='empty-state'>Commande introuvable</div>"; return; }
+  const garments = vetementsAll.filter(v => v.commande_numero === order.numero);
+
+  const etatOptions = ["Neuf","Bon","Usé"];
+  const defautOptions = ["Tache","Déchirure","Bouton manquant","Fermeture cassée"];
+  const prefOptions = ["Lavage délicat","Sans parfum","Nettoyage à sec"];
+
+  const garmentsHtml = garments.map(g => `
+    <div class="card mb-16" style="background:var(--gray-50);">
+      <div class="flex-between mb-16"><h4 style="margin:0;">${g.type_vetement}</h4><span class="text-sm text-muted">${g.couleur||""} ${g.taille?('· Taille '+g.taille):""}</span></div>
+
+      <div class="text-sm text-muted mb-8">État du vêtement</div>
+      <div class="check-grid mb-16">
+        ${etatOptions.map(e => `<div class="check-item ${g.etat===e?'checked':''}"><i class="fa-solid ${g.etat===e?'fa-square-check':'fa-square'}"></i>${e}</div>`).join("")}
+      </div>
+
+      <div class="text-sm text-muted mb-8">Défauts déjà présents</div>
+      <div class="check-grid mb-16">
+        ${defautOptions.map(d => `<div class="check-item ${(g.defauts||[]).includes(d)?'checked':''}"><i class="fa-solid ${(g.defauts||[]).includes(d)?'fa-square-check':'fa-square'}"></i>${d}</div>`).join("")}
+      </div>
+
+      <div class="text-sm text-muted mb-8">Préférences</div>
+      <div class="check-grid mb-16">
+        ${prefOptions.map(p => `<div class="check-item ${(g.preferences||[]).includes(p)?'checked':''}"><i class="fa-solid ${(g.preferences||[]).includes(p)?'fa-square-check':'fa-square'}"></i>${p}</div>`).join("")}
+      </div>
+      ${g.observations ? `<div class="text-sm"><i class="fa-solid fa-note-sticky"></i> ${g.observations}</div>` : ""}
+      <div class="text-sm text-muted mt-8"><i class="fa-solid fa-camera"></i> Photo du vêtement (avant lavage) — à ajouter via l'application mobile</div>
+    </div>`).join("");
+
+  document.getElementById("receipt-content").innerHTML = `
+    <div class="receipt-head">
+      <div>
+        <div class="flex gap-12" style="align-items:center;">
+          <div class="logo-icon" style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#4d78f2,#9169ec);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;"><i class="fa-solid fa-shirt"></i></div>
+          <div><strong style="font-size:18px;">DigitalPress</strong><div class="text-sm text-muted">Pressing & Blanchisserie</div></div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <h2 style="margin:0;color:var(--navy-900);">FICHE DE RÉCEPTION</h2>
+        <div class="text-sm text-muted">N° : <strong style="color:var(--red-500);">${order.numero}</strong></div>
+        <div class="text-sm text-muted">Date : ${fmtDate(order.date_depot)}</div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb-16">
+      <div><span class="text-muted text-sm">Nom du client</span><div><strong>${order.client_nom}</strong></div></div>
+      <div><span class="text-muted text-sm">Téléphone</span><div><strong>${order.client_telephone}</strong></div></div>
+    </div>
+
+    <h3 class="mb-16">Détail des vêtements</h3>
+    ${garmentsHtml}
+
+    <div class="table-wrap mt-16">
+      <table class="data-table">
+        <thead><tr><th>Résumé</th><th style="text-align:right;">Montant</th></tr></thead>
+        <tbody>
+          <tr><td>Total (${order.nb_vetements} vêtements) — Lavage ${order.type_lavage}</td><td style="text-align:right;"><strong>${fmtMoney(order.montant_total)}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2 mt-16">
+      <div>
+        <div class="mb-16"><span class="text-muted text-sm">Date de retrait prévue</span><div><strong style="color:var(--blue-600);">${fmtDate(order.date_retrait_prevue)}</strong></div></div>
+        <div class="mb-16"><span class="text-muted text-sm">Montant payé</span><div><strong style="color:var(--green-600);">${fmtMoney(order.montant_paye)}</strong></div></div>
+        <div><span class="text-muted text-sm">Reste à payer</span><div><strong style="color:var(--red-500);">${fmtMoney(order.montant_total-order.montant_paye)}</strong></div></div>
+      </div>
+      <div class="qr-box" style="justify-self:end;">
+        <div id="qrcode"></div>
+        <strong>${order.numero}</strong>
+        <span class="text-sm text-muted">QR Code unique de la commande — à présenter au retrait</span>
+      </div>
+    </div>
+
+    <div class="flex-between mt-24" style="border-top:1px dashed var(--gray-200);padding-top:20px;">
+      <div class="text-sm text-muted">Signature du client</div>
+      <div style="width:180px;border-bottom:1px solid var(--gray-400);"></div>
+    </div>
+  `;
+  const qrPayload = buildOrderQRPayload(order, garments);
+  renderQRCode("qrcode", qrPayload, 170);
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Commandes — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-16">
+        <div class="flex-between gap-16" style="flex-wrap:wrap;">
+          <div class="search-box" style="flex:1;min-width:240px;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="search-input" class="form-control" placeholder="Rechercher par nom, téléphone ou numéro de commande...">
+          </div>
+          <button class="btn btn-primary" onclick="openNewOrderModal()"><i class="fa-solid fa-plus"></i> Nouvelle commande</button>
+        </div>
+      </div>
+
+      <div class="filter-pills" id="filter-pills">
+        <button class="filter-pill active" data-filter="toutes">Toutes</button>
+        <button class="filter-pill" data-filter="en_attente">🟡 En attente</button>
+        <button class="filter-pill" data-filter="pret">🟢 Prêt</button>
+        <button class="filter-pill" data-filter="retire">⚫ Retiré</button>
+      </div>
+
+      <div id="orders-list" class="flex" style="flex-direction:column;gap:12px;"></div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal Nouvelle commande (assistant 6 étapes) ===================== -->
+<div class="modal-overlay" id="new-order-modal">
+  <div class="modal-box wide" style="position:relative;">
+    <button class="modal-close" onclick="closeNewOrderModal()">&times;</button>
+
+    <div class="stepper" id="stepper">
+      <div class="step active" data-step="1"><div class="num">1</div><span>Client</span></div>
+      <div class="step" data-step="2"><div class="num">2</div><span>Vêtements</span></div>
+      <div class="step" data-step="3"><div class="num">3</div><span>Détails</span></div>
+      <div class="step" data-step="4"><div class="num">4</div><span>Lavage</span></div>
+      <div class="step" data-step="5"><div class="num">5</div><span>Paiement</span></div>
+      <div class="step" data-step="6"><div class="num">6</div><span>Confirmation</span></div>
+    </div>
+
+    <!-- Étape 1 : Client -->
+    <div class="step-panel active" data-panel="1">
+      <h3 class="mb-16">Étape 1 — Choisir ou créer le client</h3>
+      <div class="search-box mb-16">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" class="form-control" id="client-search" placeholder="Rechercher un client existant...">
+      </div>
+      <div id="client-results" class="grid-3 mb-16"></div>
+      <div class="card" style="background:var(--gray-50);">
+        <h4 class="mb-16"><i class="fa-solid fa-user-plus"></i> Ou créer un nouveau client</h4>
+        <div class="form-row">
+          <div class="form-group"><label>Nom complet</label><input type="text" class="form-control" id="new-client-nom" placeholder="Ex : Arthur Mbala"></div>
+          <div class="form-group"><label>Téléphone</label><input type="text" class="form-control" id="new-client-tel" placeholder="6XX XX XX XX"></div>
+        </div>
+        <div class="form-group"><label>Préférences de lavage (optionnel)</label><input type="text" class="form-control" id="new-client-pref" placeholder="Ex : Lavage délicat, sans parfum"></div>
+      </div>
+      <div id="selected-client-banner"></div>
+    </div>
+
+    <!-- Étape 2 : Ajouter les vêtements -->
+    <div class="step-panel" data-panel="2">
+      <h3 class="mb-16">Étape 2 — Ajouter les vêtements</h3>
+      <div class="option-cards mb-16">
+        <div class="option-card" data-garment="Chemise"><i class="fa-solid fa-shirt"></i><span>Chemise</span></div>
+        <div class="option-card" data-garment="Costume"><i class="fa-solid fa-user-tie"></i><span>Costume</span></div>
+        <div class="option-card" data-garment="Robe"><i class="fa-solid fa-person-dress"></i><span>Robe</span></div>
+        <div class="option-card" data-garment="Rideau"><i class="fa-solid fa-table-cells"></i><span>Rideau</span></div>
+        <div class="option-card" data-garment="Drap"><i class="fa-solid fa-bed"></i><span>Drap</span></div>
+        <div class="option-card" data-garment="Pantalon"><i class="fa-solid fa-socks"></i><span>Pantalon</span></div>
+        <div class="option-card" data-garment="Veste"><i class="fa-solid fa-vest"></i><span>Veste</span></div>
+        <div class="option-card" data-garment="Autre"><i class="fa-solid fa-shapes"></i><span>Autre</span></div>
+      </div>
+      <div class="text-muted text-sm mb-16">Cliquez sur un type autant de fois que nécessaire (ex. 30 vêtements en quelques clics).</div>
+      <div id="garment-list"></div>
+    </div>
+
+    <!-- Étape 3 : Détails vêtements -->
+    <div class="step-panel" data-panel="3">
+      <h3 class="mb-16">Étape 3 — Détails de chaque vêtement</h3>
+      <div id="garment-details"></div>
+    </div>
+
+    <!-- Étape 4 : Lavage -->
+    <div class="step-panel" data-panel="4">
+      <h3 class="mb-16">Étape 4 — Choisir le type de lavage</h3>
+      <div class="option-cards">
+        <div class="option-card" data-lavage="Normal"><i class="fa-solid fa-droplet"></i><span>Normal</span></div>
+        <div class="option-card" data-lavage="Délicat"><i class="fa-solid fa-feather"></i><span>Délicat</span></div>
+        <div class="option-card" data-lavage="Nettoyage à sec"><i class="fa-solid fa-wind"></i><span>Nettoyage à sec</span></div>
+        <div class="option-card" data-lavage="Express"><i class="fa-solid fa-bolt"></i><span>Express</span></div>
+      </div>
+      <div class="form-group mt-24"><label>Date de retrait prévue</label><input type="date" class="form-control" id="date-retrait" style="max-width:280px;"></div>
+    </div>
+
+    <!-- Étape 5 : Paiement -->
+    <div class="step-panel" data-panel="5">
+      <h3 class="mb-16">Étape 5 — Paiement</h3>
+      <div class="option-cards mb-24">
+        <div class="option-card" data-pay="Espèces"><i class="fa-solid fa-money-bill"></i><span>Espèces</span></div>
+        <div class="option-card" data-pay="Orange Money"><i class="fa-solid fa-mobile-screen"></i><span>Orange Money</span></div>
+        <div class="option-card" data-pay="MTN MoMo"><i class="fa-solid fa-mobile-screen-button"></i><span>MTN MoMo</span></div>
+        <div class="option-card" data-pay="Carte bancaire"><i class="fa-solid fa-credit-card"></i><span>Carte bancaire</span></div>
+      </div>
+      <div id="fidelite-hint" class="card mb-16" style="display:none;background:var(--amber-100);"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Montant total (FCFA)</label><input type="number" class="form-control" id="montant-total" placeholder="Ex : 4000"></div>
+        <div class="form-group"><label>Montant payé maintenant (FCFA)</label><input type="number" class="form-control" id="montant-paye" placeholder="Ex : 4000"></div>
+      </div>
+    </div>
+
+    <!-- Étape 6 : Confirmation -->
+    <div class="step-panel" data-panel="6">
+      <div id="confirmation-content"></div>
+    </div>
+
+    <div class="flex-between mt-24" id="wizard-actions">
+      <button class="btn btn-outline" id="btn-prev" disabled><i class="fa-solid fa-arrow-left"></i> Précédent</button>
+      <button class="btn btn-primary" id="btn-next">Suivant <i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Commandes", subtitle: "Le cœur du logiciel — un seul QR Code par client, simple et rapide", activeKey: "commandes" });
+
+let allOrders = [];
+let currentFilter = "toutes";
+
+function orderCardHtml(c) {
+  const isLate = c.statut !== "retire" && (Date.now() - new Date(c.date_retrait_prevue).getTime()) > 0;
+  return `
+  <a href="commande-detail.html?numero=${c.numero}" class="order-card">
+    <div class="avatar-circle">${initials(c.client_nom)}</div>
+    <div class="order-info">
+      <h4>${c.client_nom} <span class="text-muted text-sm">· ${c.numero}</span></h4>
+      <div class="order-meta">
+        <span><i class="fa-solid fa-phone"></i> ${c.client_telephone}</span>
+        <span><i class="fa-solid fa-shirt"></i> ${c.nb_vetements} vêtement(s)</span>
+        <span><i class="fa-solid fa-calendar-plus"></i> Dépôt ${fmtDate(c.date_depot)}</span>
+        <span><i class="fa-solid fa-calendar-check"></i> Retrait prévu ${fmtDate(c.date_retrait_prevue)}</span>
+        ${isLate ? `<span class="chip chip-red"><i class="fa-solid fa-clock"></i> En retard</span>` : ""}
+      </div>
+    </div>
+    <div class="order-right">
+      ${statutBadge(c.statut)}
+      <div class="order-amount">${fmtMoney(c.montant_total)}</div>
+      <div class="text-sm text-muted">Payé ${fmtMoney(c.montant_paye)}</div>
+    </div>
+  </a>`;
+}
+
+function render() {
+  const search = document.getElementById("search-input").value.toLowerCase();
+  let filtered = allOrders.filter(c => currentFilter === "toutes" || c.statut === currentFilter);
+  if (search) {
+    filtered = filtered.filter(c =>
+      c.client_nom.toLowerCase().includes(search) ||
+      (c.client_telephone||"").toLowerCase().includes(search) ||
+      c.numero.toLowerCase().includes(search)
+    );
+  }
+  filtered.sort((a,b)=> new Date(b.date_depot) - new Date(a.date_depot));
+  document.getElementById("orders-list").innerHTML = filtered.map(orderCardHtml).join("")
+    || `<div class="empty-state"><i class="fa-solid fa-magnifying-glass"></i>Aucune commande trouvée</div>`;
+}
+
+document.getElementById("search-input").addEventListener("input", render);
+document.getElementById("filter-pills").addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-pill");
+  if (!btn) return;
+  document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  currentFilter = btn.dataset.filter;
+  render();
+});
+
+/* ==================== Assistant Nouvelle commande (intégré en modal) ==================== */
+let currentStep = 1;
+const TOTAL_STEPS = 6;
+let selectedClient = null;
+let garments = [];
+let selectedLavage = null;
+let selectedPay = null;
+let allClients = [];
+
+function openNewOrderModal() {
+  resetWizard();
+  document.getElementById("new-order-modal").classList.add("open");
+}
+function closeNewOrderModal() {
+  document.getElementById("new-order-modal").classList.remove("open");
+}
+function resetWizard() {
+  currentStep = 1; selectedClient = null; garments = []; selectedLavage = null; selectedPay = null;
+  document.getElementById("new-client-nom").value = "";
+  document.getElementById("new-client-tel").value = "";
+  document.getElementById("new-client-pref").value = "";
+  document.getElementById("client-search").value = "";
+  document.getElementById("montant-total").value = "";
+  document.getElementById("montant-paye").value = "";
+  document.querySelectorAll("[data-lavage],[data-pay]").forEach(c=>c.classList.remove("selected"));
+  document.getElementById("confirmation-content").dataset.done = "0";
+  document.getElementById("confirmation-content").innerHTML = "";
+  document.getElementById("wizard-actions").style.display = "flex";
+  renderClientResults();
+  updateClientBanner();
+  renderGarmentList();
+  const d = new Date(); d.setDate(d.getDate()+2);
+  document.getElementById("date-retrait").value = d.toISOString().slice(0,10);
+  goToStep(1);
+}
+
+function goToStep(step) {
+  currentStep = step;
+  document.querySelectorAll(".step").forEach(s => {
+    const n = +s.dataset.step;
+    s.classList.remove("active","done");
+    if (n < step) s.classList.add("done");
+    if (n === step) s.classList.add("active");
+  });
+  document.querySelectorAll(".step-panel").forEach(p => p.classList.toggle("active", +p.dataset.panel === step));
+  document.getElementById("btn-prev").disabled = step === 1;
+  document.getElementById("btn-next").innerHTML = step === TOTAL_STEPS ? 'Terminer <i class="fa-solid fa-check"></i>' : 'Suivant <i class="fa-solid fa-arrow-right"></i>';
+  if (step === 3) renderGarmentDetails();
+  if (step === 5) renderFideliteHint();
+}
+
+function renderFideliteHint() {
+  const el = document.getElementById("fidelite-hint");
+  if (!selectedClient) { el.style.display = "none"; return; }
+  const avantage = getFideliteAvantage(selectedClient.points_fidelite || 0);
+  if (avantage) {
+    el.style.display = "block";
+    el.innerHTML = `<i class="fa-solid fa-gift" style="color:#a06400;"></i> <strong>${selectedClient.nom}</strong> bénéficie de l'avantage fidélité : <strong>${avantage.label}</strong> ! Pensez à l'appliquer sur le montant.`;
+  } else {
+    el.style.display = "none";
+  }
+}
+
+function validateStep(step) {
+  if (step === 1) {
+    const nom = document.getElementById("new-client-nom").value.trim();
+    if (!selectedClient && !nom) { showToast("Sélectionnez ou créez un client", "error"); return false; }
+    return true;
+  }
+  if (step === 2) {
+    if (garments.length === 0) { showToast("Ajoutez au moins un vêtement", "error"); return false; }
+    return true;
+  }
+  if (step === 4) {
+    if (!selectedLavage) { showToast("Choisissez un type de lavage", "error"); return false; }
+    if (!document.getElementById("date-retrait").value) { showToast("Indiquez une date de retrait", "error"); return false; }
+    return true;
+  }
+  if (step === 5) {
+    if (!selectedPay) { showToast("Choisissez un mode de paiement", "error"); return false; }
+    if (!document.getElementById("montant-total").value) { showToast("Indiquez le montant total", "error"); return false; }
+    return true;
+  }
+  return true;
+}
+
+document.getElementById("btn-next").addEventListener("click", async () => {
+  if (!validateStep(currentStep)) return;
+  if (currentStep < TOTAL_STEPS) {
+    goToStep(currentStep + 1);
+    if (currentStep === TOTAL_STEPS) await finalizeOrder();
+  } else {
+    await finalizeOrder();
+  }
+});
+document.getElementById("btn-prev").addEventListener("click", () => { if (currentStep>1) goToStep(currentStep-1); });
+
+function renderClientResults(filter="") {
+  const list = allClients.filter(c => !filter || c.nom.toLowerCase().includes(filter.toLowerCase()) || (c.telephone||"").includes(filter));
+  document.getElementById("client-results").innerHTML = list.slice(0,6).map(c => `
+    <div class="option-card client-pick ${selectedClient && selectedClient.id===c.id ? 'selected':''}" data-id="${c.id}">
+      <i class="fa-solid fa-user"></i><span>${c.nom}</span>
+      <div class="text-sm text-muted mt-8">${c.telephone||c.email||""}</div>
+    </div>`).join("") || `<div class="text-sm text-muted">Aucun client existant. Créez-en un ci-dessous.</div>`;
+  document.querySelectorAll(".client-pick").forEach(el => el.addEventListener("click", () => {
+    selectedClient = allClients.find(c => c.id === el.dataset.id);
+    document.getElementById("new-client-nom").value = "";
+    document.getElementById("new-client-tel").value = "";
+    renderClientResults(document.getElementById("client-search").value);
+    updateClientBanner();
+  }));
+}
+function updateClientBanner() {
+  const el = document.getElementById("selected-client-banner");
+  if (selectedClient) {
+    el.innerHTML = `<div class="card mt-16" style="background:var(--green-100);border-color:var(--green-500);"><i class="fa-solid fa-circle-check" style="color:var(--green-600);"></i> Client sélectionné : <strong>${selectedClient.nom}</strong> — ${selectedClient.telephone||selectedClient.email||""}</div>`;
+  } else el.innerHTML = "";
+}
+document.getElementById("client-search").addEventListener("input", (e) => renderClientResults(e.target.value));
+document.getElementById("new-client-nom").addEventListener("input", () => { if (document.getElementById("new-client-nom").value) { selectedClient = null; renderClientResults(); updateClientBanner(); } });
+
+document.querySelectorAll("[data-garment]").forEach(card => card.addEventListener("click", () => {
+  garments.push({ id: "G" + Date.now() + Math.random().toString(36).slice(2,5), type: card.dataset.garment, couleur:"", marque:"", taille:"", observations:"" });
+  renderGarmentList();
+}));
+function renderGarmentList() {
+  document.getElementById("garment-list").innerHTML = `
+    <div class="flex-between mb-16"><strong>${garments.length} vêtement(s) ajouté(s)</strong>${garments.length>0?'<button class="btn btn-ghost btn-sm" onclick="garments=[];renderGarmentList();"><i class="fa-solid fa-trash"></i> Tout effacer</button>':''}</div>
+  ` + garments.map(g => `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:linear-gradient(135deg,#9169ec,#7c4fe0);"><i class="fa-solid fa-shirt"></i></div>
+      <div class="order-info"><h4>${g.type}</h4></div>
+      <button class="btn btn-ghost btn-sm" onclick="removeGarment('${g.id}')"><i class="fa-solid fa-trash" style="color:var(--red-500);"></i></button>
+    </div>`).join("") || `<div class="empty-state"><i class="fa-solid fa-shirt"></i>Aucun vêtement ajouté</div>`;
+}
+window.removeGarment = function(id) { garments = garments.filter(g => g.id !== id); renderGarmentList(); };
+
+function renderGarmentDetails() {
+  document.getElementById("garment-details").innerHTML = garments.map((g,i) => `
+    <div class="garment-line">
+      <div><label class="text-sm">${g.type} — Couleur</label><input class="form-control" data-field="couleur" data-idx="${i}" value="${g.couleur}" placeholder="Ex : Bleu"></div>
+      <div><label class="text-sm">Marque</label><input class="form-control" data-field="marque" data-idx="${i}" value="${g.marque}" placeholder="Ex : Zara"></div>
+      <div><label class="text-sm">Taille</label><input class="form-control" data-field="taille" data-idx="${i}" value="${g.taille}" placeholder="Ex : M"></div>
+      <div><label class="text-sm">Observations</label><input class="form-control" data-field="observations" data-idx="${i}" value="${g.observations}" placeholder="Ex : tache au col"></div>
+    </div>`).join("");
+  document.querySelectorAll("#garment-details [data-field]").forEach(inp => inp.addEventListener("input", (e) => {
+    garments[+e.target.dataset.idx][e.target.dataset.field] = e.target.value;
+  }));
+}
+
+document.querySelectorAll("[data-lavage]").forEach(card => card.addEventListener("click", () => {
+  document.querySelectorAll("[data-lavage]").forEach(c => c.classList.remove("selected"));
+  card.classList.add("selected");
+  selectedLavage = card.dataset.lavage;
+}));
+document.querySelectorAll("[data-pay]").forEach(card => card.addEventListener("click", () => {
+  document.querySelectorAll("[data-pay]").forEach(c => c.classList.remove("selected"));
+  card.classList.add("selected");
+  selectedPay = card.dataset.pay;
+}));
+
+async function finalizeOrder() {
+  const confEl = document.getElementById("confirmation-content");
+  if (confEl.dataset.done === "1") return;
+
+  let clientRecord = selectedClient;
+  if (!clientRecord) {
+    const nom = document.getElementById("new-client-nom").value.trim();
+    const tel = document.getElementById("new-client-tel").value.trim();
+    const pref = document.getElementById("new-client-pref").value.trim();
+    const code = await generateClientCode();
+    clientRecord = await apiCreate("clients", { id: code, code, nom, telephone: tel, email:"", mot_de_passe:"", points_fidelite:0, total_depense:0, visites:0, preferences: pref, qr_id: code });
+    allClients.push(clientRecord);
+  }
+
+  const numero = generateOrderNumber(allOrders.length);
+  const montantTotal = +document.getElementById("montant-total").value || 0;
+  const montantPaye = +document.getElementById("montant-paye").value || 0;
+  const dateRetrait = document.getElementById("date-retrait").value;
+  const session = getSession();
+
+  const order = await apiCreate("commandes", {
+    id: numero, numero, client_code: clientRecord.code || clientRecord.id, client_nom: clientRecord.nom,
+    client_telephone: clientRecord.telephone, client_photo:"",
+    date_depot: new Date().toISOString(), date_retrait_prevue: new Date(dateRetrait).toISOString(),
+    statut: "en_attente", nb_vetements: garments.length, montant_total: montantTotal, montant_paye: montantPaye,
+    reduction_pourcentage: 0, mode_paiement: selectedPay, agence_actuelle: "Agence PK11", parcours: ["Agence PK11"],
+    type_lavage: selectedLavage, controle_qualite: false, notes: "", employe_id: session ? session.id : ""
+  });
+
+  const createdGarments = [];
+  for (let i=0;i<garments.length;i++) {
+    const g = garments[i];
+    const vid = `${numero}-${String(i+1).padStart(2,"0")}`;
+    const created = await apiCreate("vetements", {
+      id: vid, commande_numero: numero, type_vetement: g.type, couleur: g.couleur, marque: g.marque,
+      taille: g.taille, photo_url:"", observations: g.observations, etat:"Bon", defauts:[], preferences:[selectedLavage],
+      statut:"en_attente", controle_qualite:false
+    });
+    createdGarments.push(created);
+  }
+
+  if (montantPaye > 0) {
+    await apiCreate("paiements", { id:"PAY-"+numero, commande_numero: numero, client_nom: clientRecord.nom, montant: montantPaye, mode: selectedPay, date: new Date().toISOString() });
+  }
+
+  // Mise à jour du programme de fidélité (visites + dépenses + points)
+  const nouvellesVisites = (clientRecord.visites || 0) + 1;
+  const nouveauTotalDepense = (clientRecord.total_depense || 0) + montantPaye;
+  const nouveauxPoints = computeFideliteGain(nouvellesVisites, nouveauTotalDepense, clientRecord.points_fidelite || 0);
+  await apiUpdate("clients", clientRecord.id, { visites: nouvellesVisites, total_depense: nouveauTotalDepense, points_fidelite: nouveauxPoints });
+
+  await apiCreate("notifications", {
+    id:"NOT-"+numero, client_code: clientRecord.code || clientRecord.id, client_nom: clientRecord.nom, telephone: clientRecord.telephone,
+    type:"Dépôt", message:`Bonjour. Votre dépôt a été enregistré. Numéro : ${numero}`, date: new Date().toISOString(), statut:"Envoyé", lu:false
+  });
+
+  const qrPayload = buildOrderQRPayload(order, createdGarments);
+
+  confEl.dataset.done = "1";
+  confEl.innerHTML = `
+    <div class="text-center">
+      <div class="result-check"><i class="fa-solid fa-check"></i></div>
+      <h2>Commande créée avec succès !</h2>
+      <p class="text-muted">Un seul QR Code a été généré pour ${clientRecord.nom} (contient la commande et le détail des ${garments.length} vêtement(s)).</p>
+    </div>
+    <div class="qr-box mt-24" style="margin:0 auto;max-width:260px;">
+      <div id="final-qrcode"></div>
+      <strong>${numero}</strong>
+    </div>
+    <div class="grid-3 mt-24" style="max-width:700px;margin:24px auto 0;">
+      <div class="card text-center"><div class="text-sm text-muted">Client</div><strong>${clientRecord.nom}</strong></div>
+      <div class="card text-center"><div class="text-sm text-muted">Vêtements</div><strong>${garments.length}</strong></div>
+      <div class="card text-center"><div class="text-sm text-muted">Total</div><strong>${fmtMoney(montantTotal)}</strong></div>
+    </div>
+    <div class="flex gap-12 mt-24" style="max-width:560px;margin:0 auto;justify-content:center;flex-wrap:wrap;">
+      <a href="fiche-reception.html?numero=${numero}" class="btn btn-outline"><i class="fa-solid fa-print"></i> Voir la fiche</a>
+      <button class="btn btn-success" onclick="showToast('Message WhatsApp envoyé à ${clientRecord.nom}','success')"><i class="fa-brands fa-whatsapp"></i> Envoyer par WhatsApp</button>
+      <button class="btn btn-primary" onclick="closeNewOrderModal();location.reload();"><i class="fa-solid fa-list"></i> Terminer</button>
+    </div>
+  `;
+  renderQRCode("final-qrcode", qrPayload, 180);
+  document.getElementById("wizard-actions").style.display = "none";
+  showToast("Commande enregistrée !", "success");
+}
+
+async function init() {
+  allOrders = await apiList("commandes");
+  allClients = await apiList("clients");
+  render();
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("new") === "1") openNewOrderModal();
+}
+init();
+</script>
+</body>
+</html>

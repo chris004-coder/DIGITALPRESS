@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin & finances — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-16" style="background:linear-gradient(135deg,var(--navy-900),var(--navy-800));color:#fff;">
+        <div class="flex gap-12" style="align-items:center;">
+          <i class="fa-solid fa-file-excel" style="font-size:22px;color:#28c46f;"></i>
+          <div>
+            <strong>Ancien tableau Excel transformé</strong>
+            <p style="margin:4px 0 0;color:#c3cbf0;font-size:13px;">Ce module remplace l'ancien fichier Excel : il devient un véritable tableau de bord administratif consultable par le gérant.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-grid" style="grid-template-columns:repeat(4,1fr);" id="admin-stats"></div>
+
+      <div class="section-grid mb-24">
+        <div class="card"><div class="card-header"><h3>Chiffre d'affaires vs dépenses</h3></div><div style="height:280px;"><canvas id="caChart"></canvas></div></div>
+        <div class="card"><div class="card-header"><h3>Vêtements traités par agence</h3></div><div style="height:280px;"><canvas id="agenceChart"></canvas></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div class="card">
+          <div class="card-header"><h2><i class="fa-solid fa-building" style="color:var(--blue-600);"></i> Agences</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Agence</th><th>Ville</th><th>Type</th><th>Responsable</th></tr></thead>
+              <tbody id="agences-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2><i class="fa-solid fa-id-badge" style="color:var(--purple-600);"></i> Employés</h2></div>
+          <div id="employes-list"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Admin & finances", subtitle: "Chiffre d'affaires, dépenses, bénéfices, agences et employés", activeKey: "admin" });
+
+async function init() {
+  const [commandes, agences, employes] = await Promise.all([apiList("commandes"), apiList("agences"), apiList("employes")]);
+  const ca = commandes.reduce((s,c)=>s+c.montant_paye,0) * 6; // simulation à l'échelle mensuelle
+  const depenses = Math.round(ca * 0.42);
+  const benefices = ca - depenses;
+  const vetementsTotal = employes.reduce((s,e)=>s+e.vetements_traites,0);
+
+  document.getElementById("admin-stats").innerHTML = `
+    <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-sack-dollar"></i></div><div class="stat-value">${fmtMoney(ca)}</div><div class="stat-label">Chiffre d'affaires (mois)</div></div>
+    <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-arrow-trend-down"></i></div><div class="stat-value">${fmtMoney(depenses)}</div><div class="stat-label">Dépenses</div></div>
+    <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-arrow-trend-up"></i></div><div class="stat-value">${fmtMoney(benefices)}</div><div class="stat-label">Bénéfices</div></div>
+    <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-shirt"></i></div><div class="stat-value">${vetementsTotal}</div><div class="stat-label">Vêtements traités (total)</div></div>
+  `;
+
+  new Chart(document.getElementById("caChart"), {
+    type:"bar",
+    data:{ labels:["CA","Dépenses","Bénéfices"], datasets:[{ data:[ca,depenses,benefices], backgroundColor:["#28c46f","#e5484d","#4d78f2"], borderRadius:8 }] },
+    options:{ maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+
+  const byAgence = {};
+  agences.forEach(a => byAgence[a.nom] = 0);
+  employes.forEach(e => byAgence[e.agence] = (byAgence[e.agence]||0) + e.vetements_traites);
+  new Chart(document.getElementById("agenceChart"), {
+    type:"doughnut",
+    data:{ labels:Object.keys(byAgence), datasets:[{ data:Object.values(byAgence), backgroundColor:["#4d78f2","#9169ec","#28c46f","#f5a623"] }] },
+    options:{ maintainAspectRatio:false, plugins:{legend:{position:"bottom"}} }
+  });
+
+  document.getElementById("agences-tbody").innerHTML = agences.map(a => `
+    <tr><td><strong>${a.nom}</strong></td><td>${a.ville}</td><td><span class="chip">${a.type}</span></td><td>${a.responsable}</td></tr>`).join("");
+
+  document.getElementById("employes-list").innerHTML = employes.map(e => `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:linear-gradient(135deg,#9169ec,#7c4fe0);">${initials(e.nom)}</div>
+      <div class="order-info"><h4>${e.nom}</h4><div class="order-meta"><span>${e.poste}</span><span>${e.agence}</span></div></div>
+      <div class="order-right"><span class="chip chip-green">${e.vetements_traites} traités</span></div>
+    </div>`).join("");
+}
+init();
+</script>
+</body>
+</html>

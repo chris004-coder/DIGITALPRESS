@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Espace client — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["client"]);</script>
+<style>
+  .ec-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .ec-tab{flex:1;padding:8px 10px;text-align:center;border-radius:8px;font-size:11.5px;font-weight:600;background:var(--gray-100);color:var(--gray-500);cursor:pointer;}
+  .ec-tab.active{background:var(--navy-900);color:#fff;}
+  .ec-order-card{background:#fff;border:1px solid var(--gray-200);border-radius:12px;padding:12px;margin-bottom:10px;}
+  .ec-progress{display:flex;justify-content:space-between;margin:10px 0;}
+  .ec-progress .dot{width:22px;height:22px;border-radius:50%;background:var(--gray-200);display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;}
+  .ec-progress .dot.done{background:var(--green-500);}
+  .ec-progress .dot.current{background:var(--blue-600);}
+  .ec-notif{background:#fff;border:1px solid var(--gray-200);border-left:4px solid var(--blue-600);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;}
+  .ec-notif.unread{background:var(--blue-50,#eef3ff);border-left-color:var(--green-500);}
+  .ec-notif .ec-notif-time{color:var(--gray-400);font-size:10.5px;margin-top:4px;}
+  .notif-dot{position:absolute;top:10px;right:16px;width:9px;height:9px;border-radius:50%;background:var(--red-500);display:none;}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-24" style="background:linear-gradient(135deg,var(--purple-600),var(--blue-600));color:#fff;">
+        <div class="flex-between" style="align-items:center;flex-wrap:wrap;gap:12px;">
+          <div class="flex gap-12" style="align-items:center;">
+            <i class="fa-solid fa-mobile-screen-button" style="font-size:26px;"></i>
+            <div>
+              <strong>Mon espace client</strong>
+              <p style="margin:4px 0 0;color:#eee;font-size:13px;">Suivez vos commandes, votre QR Code et vos points de fidélité en temps réel.</p>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#fff;" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</button>
+        </div>
+      </div>
+
+      <div class="flex" style="justify-content:center;gap:30px;flex-wrap:wrap;align-items:flex-start;">
+
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-topbar" style="position:relative;">
+              <div><div style="font-size:13px;font-weight:700;">DigitalPress</div><div style="font-size:10px;color:#9aa6da;">Espace client</div></div>
+              <i class="fa-solid fa-bell" id="bell-icon" style="cursor:pointer;"></i>
+              <span class="notif-dot" id="notif-dot"></span>
+            </div>
+            <div class="phone-body">
+              <div id="ec-client-header"></div>
+              <div class="ec-tabs">
+                <div class="ec-tab active" data-tab="suivi">Suivi</div>
+                <div class="ec-tab" data-tab="qr">QR Code</div>
+                <div class="ec-tab" data-tab="notifs">Notifs</div>
+                <div class="ec-tab" data-tab="fidelite">Fidélité</div>
+              </div>
+              <div id="ec-panel-suivi"></div>
+              <div id="ec-panel-qr" style="display:none;"></div>
+              <div id="ec-panel-notifs" style="display:none;"></div>
+              <div id="ec-panel-fidelite" style="display:none;"></div>
+            </div>
+            <div class="phone-bottom-nav">
+              <div class="nav-item active"><i class="fa-solid fa-house"></i>Accueil</div>
+              <div class="nav-item"><i class="fa-solid fa-hanger"></i>Commandes</div>
+              <div class="nav-item"><i class="fa-solid fa-gift"></i>Offres</div>
+              <div class="nav-item"><i class="fa-solid fa-user"></i>Profil</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="max-width:360px;">
+          <h3 class="mb-16"><i class="fa-solid fa-circle-info" style="color:var(--blue-600);"></i> À propos de mon compte</h3>
+          <div id="client-summary"></div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Espace client", subtitle: "Votre suivi personnel de commandes et de fidélité", activeKey: "espace-client" });
+
+let currentClient = null;
+let myOrders = [];
+let myNotifications = [];
+
+const STEP_ORDER = ["en_attente","pret","retire"];
+const STEP_LABELS = { en_attente:"Reçu", pret:"Prêt", retire:"Retiré" };
+
+function renderClientSummary() {
+  document.getElementById("client-summary").innerHTML = `
+    <div class="flex gap-12 mb-16" style="align-items:center;">
+      <div class="avatar-circle">${initials(currentClient.nom)}</div>
+      <div><h4 style="margin:0;">${currentClient.nom}</h4><span class="text-sm text-muted">${currentClient.telephone || currentClient.email || ""}</span></div>
+    </div>
+    <div class="flex-between mb-8"><span class="text-sm text-muted">Code client</span><strong>${currentClient.code || currentClient.id}</strong></div>
+    <div class="flex-between mb-8"><span class="text-sm text-muted">Visites</span><strong>${currentClient.visites || 0}</strong></div>
+    <div class="flex-between mb-8"><span class="text-sm text-muted">Total dépensé</span><strong>${fmtMoney(currentClient.total_depense || 0)}</strong></div>
+    <div class="flex-between"><span class="text-sm text-muted">Points fidélité</span><strong style="color:var(--amber-500);">${currentClient.points_fidelite || 0} pts</strong></div>
+  `;
+}
+
+function renderPhone() {
+  if (!currentClient) return;
+
+  document.getElementById("ec-client-header").innerHTML = `
+    <div class="flex gap-12 mb-16" style="align-items:center;">
+      <div class="avatar-circle" style="width:44px;height:44px;">${initials(currentClient.nom)}</div>
+      <div><strong style="font-size:14px;">Bonjour, ${currentClient.nom.split(' ').slice(-1)[0]} 👋</strong><div class="text-sm text-muted">${currentClient.telephone || currentClient.email || ""}</div></div>
+    </div>`;
+
+  document.getElementById("ec-panel-suivi").innerHTML = myOrders.length ? myOrders.map(o => {
+    const idx = STEP_ORDER.indexOf(o.statut);
+    return `
+    <div class="ec-order-card">
+      <div class="flex-between mb-8"><strong style="font-size:12.5px;">${o.numero}</strong>${statutBadge(o.statut)}</div>
+      <div class="ec-progress">
+        ${STEP_ORDER.map((s,i)=>`<div class="dot ${i<idx?'done':i===idx?'current':''}"><i class="fa-solid fa-check" style="font-size:8px;"></i></div>`).join("")}
+      </div>
+      <div class="text-sm text-muted" style="font-size:11px;">${STEP_LABELS[o.statut]} · ${o.nb_vetements} vêtement(s)</div>
+      ${o.statut === 'pret' ? `<div class="text-sm mt-8" style="color:var(--green-600);font-weight:600;"><i class="fa-solid fa-bell"></i> Votre commande est prête à récupérer !</div>` : ""}
+    </div>`;
+  }).join("") : `<div class="empty-state" style="padding:30px 10px;"><i class="fa-solid fa-inbox"></i>Aucune commande</div>`;
+
+  document.getElementById("ec-panel-qr").innerHTML = `
+    <div class="text-center mt-16"><div id="ec-qrcode" style="display:inline-block;"></div><div class="text-sm mt-8"><strong>${currentClient.code || currentClient.id}</strong></div><div class="text-sm text-muted">Votre QR Code personnel — contient toutes vos commandes en cours</div></div>`;
+
+  renderNotifPanel();
+
+  const avantage = getFideliteAvantage(currentClient.points_fidelite || 0);
+  const progressPct = fideliteProgressPercent(currentClient.points_fidelite || 0);
+  document.getElementById("ec-panel-fidelite").innerHTML = `
+    <div class="text-center mt-16">
+      <div class="stat-icon amber" style="margin:0 auto 10px;"><i class="fa-solid fa-star"></i></div>
+      <h3 style="margin:0;">${currentClient.points_fidelite||0} points</h3>
+      <p class="text-sm text-muted">${FIDELITE_SEUIL_VISITES} visites min. + ${fmtMoney(FIDELITE_SEUIL_DEPENSE)} dépensés = +${FIDELITE_POINTS_GAGNES} points</p>
+      <div style="background:var(--gray-100);border-radius:10px;height:10px;overflow:hidden;margin-top:10px;">
+        <div style="height:100%;background:linear-gradient(135deg,var(--amber-500),#ffc158);width:${progressPct}%;"></div>
+      </div>
+      <div class="card mt-16" style="background:var(--purple-100);text-align:left;">
+        ${avantage
+          ? `<strong style="font-size:12.5px;color:var(--purple-600);"><i class="fa-solid fa-gift"></i> Avantage actif</strong><p class="text-sm" style="margin:4px 0 0;">${avantage.label}</p>`
+          : `<strong style="font-size:12.5px;color:var(--purple-600);"><i class="fa-solid fa-gift"></i> Paliers de fidélité</strong>
+             <p class="text-sm" style="margin:4px 0 0;">60 pts → -15% · 90 pts → -50% · 120 pts → lavage gratuit</p>`}
+      </div>
+    </div>`;
+
+  setTimeout(()=>renderQRCode("ec-qrcode", buildClientQRPayload(), 130), 50);
+}
+
+function buildClientQRPayload() {
+  return JSON.stringify({
+    client: currentClient.nom, code: currentClient.code || currentClient.id,
+    telephone: currentClient.telephone, commandes_en_cours: myOrders.filter(o=>o.statut!=='retire').map(o=>o.numero),
+  });
+}
+
+function renderNotifPanel() {
+  const sorted = [...myNotifications].sort((a,b)=> new Date(b.date) - new Date(a.date));
+  document.getElementById("ec-panel-notifs").innerHTML = sorted.length ? sorted.map(n => `
+    <div class="ec-notif ${!n.lu ? 'unread' : ''}">
+      <div class="flex-between"><strong style="font-size:11.5px;">${n.type || 'Notification'}</strong>${!n.lu ? '<span class="chip chip-green" style="font-size:9px;">Nouveau</span>' : ''}</div>
+      <div>${n.message}</div>
+      <div class="ec-notif-time">${fmtDateTime(n.date)}</div>
+    </div>`).join("") : `<div class="empty-state" style="padding:30px 10px;">Aucune notification</div>`;
+
+  const hasUnread = myNotifications.some(n => !n.lu);
+  document.getElementById("notif-dot").style.display = hasUnread ? "block" : "none";
+}
+
+async function markAllNotifsRead() {
+  const unread = myNotifications.filter(n => !n.lu);
+  if (unread.length === 0) return;
+  await Promise.all(unread.map(n => apiUpdate("notifications", n.id, { lu: true })));
+  myNotifications = myNotifications.map(n => ({ ...n, lu: true }));
+  renderNotifPanel();
+}
+
+document.querySelectorAll(".ec-tab").forEach(tab => tab.addEventListener("click", () => {
+  document.querySelectorAll(".ec-tab").forEach(t=>t.classList.remove("active"));
+  tab.classList.add("active");
+  ["suivi","qr","notifs","fidelite"].forEach(p => document.getElementById("ec-panel-"+p).style.display = p===tab.dataset.tab ? "block":"none");
+  if (tab.dataset.tab === "qr") setTimeout(()=>renderQRCode("ec-qrcode", buildClientQRPayload(), 130), 50);
+  if (tab.dataset.tab === "notifs") markAllNotifsRead();
+}));
+document.getElementById("bell-icon").addEventListener("click", () => {
+  document.querySelectorAll(".ec-tab").forEach(t=>t.classList.remove("active"));
+  document.querySelector('.ec-tab[data-tab="notifs"]').classList.add("active");
+  ["suivi","qr","notifs","fidelite"].forEach(p => document.getElementById("ec-panel-"+p).style.display = p==="notifs" ? "block":"none");
+  markAllNotifsRead();
+});
+
+async function init() {
+  const session = getSession();
+  const [allClients, allOrders, allNotifs] = await Promise.all([apiList("clients"), apiList("commandes"), apiList("notifications")]);
+  currentClient = allClients.find(c => c.id === session.id) || null;
+  if (!currentClient) {
+    document.getElementById("client-summary").innerHTML = `<div class="empty-state">Compte introuvable</div>`;
+    return;
+  }
+  const myCode = currentClient.code || currentClient.id;
+  myOrders = allOrders.filter(o => o.client_code === myCode).sort((a,b)=> new Date(b.date_depot) - new Date(a.date_depot));
+  myNotifications = allNotifs.filter(n => n.client_code === myCode);
+  renderClientSummary();
+  renderPhone();
+}
+init();
+</script>
+</body>
+</html>

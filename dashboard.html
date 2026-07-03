@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tableau de bord — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="stat-grid" id="stat-grid">
+        <!-- injecté en JS -->
+      </div>
+
+      <div class="section-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-hanger" style="color:var(--blue-600);"></i> Commandes récentes</h2>
+            <a href="commandes.html" class="btn btn-outline btn-sm">Tout voir</a>
+          </div>
+          <div id="recent-orders"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-bell" style="color:var(--amber-500);"></i> Notifications en attente</h2>
+            <a href="notifications.html" class="btn btn-outline btn-sm">Gérer</a>
+          </div>
+          <div id="pending-notifs"></div>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-24">
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-chart-column" style="color:var(--purple-600);"></i> Répartition des statuts</h2>
+          </div>
+          <div style="height:280px;"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fa-solid fa-money-bill-trend-up" style="color:var(--green-600);"></i> Recettes (7 derniers jours simulés)</h2>
+          </div>
+          <div style="height:280px;"><canvas id="revenueChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card mt-24">
+        <div class="card-header">
+          <h2><i class="fa-solid fa-list-check" style="color:var(--navy-800);"></i> Accès rapide à toutes les pages</h2>
+        </div>
+        <div class="feature-grid" style="grid-template-columns:repeat(6,1fr);gap:14px;">
+          <a href="commandes.html?new=1" class="option-card"><i class="fa-solid fa-truck-ramp-box"></i><span>Nouvelle commande</span></a>
+          <a href="commandes.html" class="option-card"><i class="fa-solid fa-hanger"></i><span>Commandes</span></a>
+          <a href="clients.html" class="option-card"><i class="fa-solid fa-users"></i><span>Clients</span></a>
+          <a href="paiements.html" class="option-card"><i class="fa-solid fa-money-bill-wave"></i><span>Paiements</span></a>
+          <a href="admin.html" class="option-card"><i class="fa-solid fa-building-columns"></i><span>Admin & Finance</span></a>
+          <a href="rapports.html" class="option-card"><i class="fa-solid fa-chart-line"></i><span>Rapports</span></a>
+          <a href="fiche-reception.html" class="option-card"><i class="fa-solid fa-file-invoice"></i><span>Fiche réception</span></a>
+          <a href="localisation.html" class="option-card"><i class="fa-solid fa-location-dot"></i><span>Localisation</span></a>
+          <a href="controle-qualite.html" class="option-card"><i class="fa-solid fa-magnifying-glass-chart"></i><span>Contrôle qualité</span></a>
+          <a href="notifications.html" class="option-card"><i class="fa-solid fa-bell"></i><span>Notifications</span></a>
+          <a href="espace-client.html" class="option-card"><i class="fa-solid fa-mobile-screen-button"></i><span>Espace client</span></a>
+          <a href="parametres.html" class="option-card"><i class="fa-solid fa-gear"></i><span>Paramètres</span></a>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<a href="commandes.html?new=1" class="fab" title="Nouvelle commande"><i class="fa-solid fa-plus"></i></a>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Tableau de bord", subtitle: "Vue d'ensemble en temps réel de votre pressing", activeKey: "dashboard" });
+
+async function loadDashboard() {
+  const [commandes, clients, notifications] = await Promise.all([
+    apiList("commandes"), apiList("clients"), apiList("notifications")
+  ]);
+
+  const today = new Date().toDateString();
+  const clientsToday = new Set(commandes.filter(c => new Date(c.date_depot).toDateString() === today).map(c => c.client_code)).size;
+  const depotsToday = commandes.filter(c => new Date(c.date_depot).toDateString() === today).length;
+  const pretCount = commandes.filter(c => c.statut === "pret").length;
+  const retardCount = commandes.filter(c => c.statut !== "retire" && (Date.now() - new Date(c.date_retrait_prevue).getTime()) > 0 && c.statut !== "pret" ).length +
+                       commandes.filter(c => c.statut === "pret" && (Date.now() - new Date(c.date_retrait_prevue).getTime()) > 3*86400000).length;
+  const recettesJour = commandes.filter(c => new Date(c.date_depot).toDateString() === today).reduce((s,c)=>s+(c.montant_paye||0),0)
+                        || commandes.reduce((s,c)=>s+(c.montant_paye||0),0);
+  const notifsAttente = notifications.filter(n => n.statut === "En attente").length;
+
+  const stats = [
+    { icon:"fa-user-plus", cls:"blue", value: clientsToday || clients.length, label:"Clients aujourd'hui" },
+    { icon:"fa-shirt", cls:"purple", value: depotsToday || commandes.length, label:"Vêtements déposés" },
+    { icon:"fa-circle-check", cls:"green", value: pretCount, label:"Vêtements prêts" },
+    { icon:"fa-triangle-exclamation", cls:"red", value: retardCount, label:"En retard" },
+    { icon:"fa-coins", cls:"amber", value: fmtMoney(recettesJour), label:"Recettes du jour" },
+    { icon:"fa-bell", cls:"navy", value: notifsAttente, label:"Notifications en attente" },
+  ];
+  document.getElementById("stat-grid").innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-icon ${s.cls}"><i class="fa-solid ${s.icon}"></i></div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join("");
+
+  const recent = commandes.slice().sort((a,b)=> new Date(b.date_depot)-new Date(a.date_depot)).slice(0,4);
+  document.getElementById("recent-orders").innerHTML = recent.map(c => `
+    <a href="commande-detail.html?numero=${c.numero}" class="order-card mb-16" style="text-decoration:none;">
+      <div class="avatar-circle">${initials(c.client_nom)}</div>
+      <div class="order-info">
+        <h4>${c.client_nom} · <span class="text-muted text-sm">${c.numero}</span></h4>
+        <div class="order-meta">
+          <span><i class="fa-solid fa-shirt"></i> ${c.nb_vetements} vêtement(s)</span>
+          <span><i class="fa-solid fa-calendar"></i> Dépôt ${fmtDate(c.date_depot)}</span>
+        </div>
+      </div>
+      <div class="order-right">
+        ${statutBadge(c.statut)}
+        <div class="order-amount">${fmtMoney(c.montant_total)}</div>
+      </div>
+    </a>`).join("") || `<div class="empty-state"><i class="fa-solid fa-inbox"></i>Aucune commande</div>`;
+
+  const pendingNotifs = notifications.filter(n => n.statut === "En attente");
+  document.getElementById("pending-notifs").innerHTML = pendingNotifs.map(n => `
+    <div class="order-card mb-16">
+      <div class="avatar-circle" style="background:linear-gradient(135deg,#ffc158,#f5a623);"><i class="fa-solid fa-comment"></i></div>
+      <div class="order-info">
+        <h4>${n.client_nom} · ${n.type}</h4>
+        <div class="order-meta"><span>${n.message.slice(0,60)}...</span></div>
+      </div>
+    </div>`).join("") || `<div class="empty-state"><i class="fa-solid fa-check"></i>Tout est envoyé</div>`;
+
+  // Charts
+  const statusCounts = { en_attente:0, pret:0, retire:0 };
+  commandes.forEach(c => statusCounts[c.statut] = (statusCounts[c.statut]||0)+1);
+  new Chart(document.getElementById("statusChart"), {
+    type:"doughnut",
+    data:{
+      labels:["En attente","Prêt","Retiré"],
+      datasets:[{ data:Object.values(statusCounts), backgroundColor:["#f5a623","#28c46f","#c7cce0"] }]
+    },
+    options:{ plugins:{legend:{position:"bottom"}}, maintainAspectRatio:false }
+  });
+
+  const days = [...Array(7)].map((_,i)=>{ const d=new Date(); d.setDate(d.getDate()-(6-i)); return d.toLocaleDateString("fr-FR",{weekday:"short"}); });
+  const baseRevenue = commandes.reduce((s,c)=>s+(c.montant_paye||0),0) / 5;
+  const revenueData = days.map((_,i)=> Math.round(baseRevenue * (0.7 + Math.random()*0.6)));
+  new Chart(document.getElementById("revenueChart"), {
+    type:"line",
+    data:{ labels:days, datasets:[{ label:"Recettes (FCFA)", data:revenueData, borderColor:"#28c46f", backgroundColor:"rgba(40,196,111,.15)", fill:true, tension:.35 }] },
+    options:{ maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+}
+loadDashboard();
+</script>
+</body>
+</html>

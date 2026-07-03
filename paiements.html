@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paiements — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="stat-grid" style="grid-template-columns:repeat(4,1fr);" id="pay-stats"></div>
+
+      <div class="section-grid">
+        <div class="card">
+          <div class="card-header"><h2><i class="fa-solid fa-receipt" style="color:var(--green-600);"></i> Historique des paiements</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Commande</th><th>Client</th><th>Montant</th><th>Mode</th><th>Date</th></tr></thead>
+              <tbody id="pay-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Répartition par mode</h3></div>
+          <div style="height:260px;"><canvas id="payChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card mt-24">
+        <div class="card-header"><h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--red-500);"></i> Commandes avec reste à payer</h2></div>
+        <div id="unpaid-list"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Paiements", subtitle: "Suivi des règlements et modes de paiement", activeKey: "paiements" });
+
+async function init() {
+  const [paiements, commandes] = await Promise.all([apiList("paiements"), apiList("commandes")]);
+
+  const total = paiements.reduce((s,p)=>s+p.montant,0);
+  const byMode = {};
+  paiements.forEach(p => byMode[p.mode] = (byMode[p.mode]||0)+p.montant);
+  const resteTotal = commandes.reduce((s,c)=>s+Math.max(0,c.montant_total-c.montant_paye),0);
+
+  document.getElementById("pay-stats").innerHTML = `
+    <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-sack-dollar"></i></div><div class="stat-value">${fmtMoney(total)}</div><div class="stat-label">Total encaissé</div></div>
+    <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-receipt"></i></div><div class="stat-value">${paiements.length}</div><div class="stat-label">Transactions</div></div>
+    <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-hourglass-half"></i></div><div class="stat-value">${fmtMoney(resteTotal)}</div><div class="stat-label">Reste à percevoir</div></div>
+    <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-chart-simple"></i></div><div class="stat-value">${fmtMoney(paiements.length?Math.round(total/paiements.length):0)}</div><div class="stat-label">Panier moyen</div></div>
+  `;
+
+  document.getElementById("pay-tbody").innerHTML = paiements.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).map(p => `
+    <tr>
+      <td><a href="commande-detail.html?numero=${p.commande_numero}" style="color:var(--blue-600);font-weight:600;">${p.commande_numero}</a></td>
+      <td>${p.client_nom}</td>
+      <td><strong>${fmtMoney(p.montant)}</strong></td>
+      <td><span class="chip">${p.mode}</span></td>
+      <td class="text-sm text-muted">${fmtDateTime(p.date)}</td>
+    </tr>`).join("") || `<tr><td colspan="5"><div class="empty-state">Aucun paiement</div></td></tr>`;
+
+  new Chart(document.getElementById("payChart"), {
+    type:"pie",
+    data:{ labels:Object.keys(byMode), datasets:[{ data:Object.values(byMode), backgroundColor:["#28c46f","#f5a623","#4d78f2","#9169ec"] }] },
+    options:{ maintainAspectRatio:false, plugins:{legend:{position:"bottom"}} }
+  });
+
+  const unpaid = commandes.filter(c => c.montant_total - c.montant_paye > 0);
+  document.getElementById("unpaid-list").innerHTML = unpaid.map(c => `
+    <a href="commande-detail.html?numero=${c.numero}" class="order-card mb-16">
+      <div class="avatar-circle">${initials(c.client_nom)}</div>
+      <div class="order-info"><h4>${c.client_nom} · ${c.numero}</h4><div class="order-meta">${statutBadge(c.statut)}</div></div>
+      <div class="order-right"><div class="order-amount" style="color:var(--red-500);">Reste ${fmtMoney(c.montant_total-c.montant_paye)}</div></div>
+    </a>`).join("") || `<div class="empty-state"><i class="fa-solid fa-circle-check"></i>Tous les paiements sont réglés</div>`;
+}
+init();
+</script>
+</body>
+</html>

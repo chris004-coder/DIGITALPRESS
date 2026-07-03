@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contrôle qualité — DigitalPress</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>requireRole(["gerant","employe"]);</script>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebar-root"></div>
+  <div class="main-area">
+    <div class="topbar" id="topbar-root"></div>
+    <main class="page-content">
+
+      <div class="card mb-24" style="background:linear-gradient(135deg,var(--navy-900),var(--navy-800));color:#fff;">
+        <div class="flex gap-12" style="align-items:center;">
+          <i class="fa-solid fa-clipboard-check" style="font-size:26px;color:#7cc4ff;"></i>
+          <div>
+            <strong>Module « Contrôle qualité »</strong>
+            <p style="margin:4px 0 0;color:#c3cbf0;font-size:13px;">Un vêtement ne peut être remis au client que si propreté, repassage et conformité sont validés.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-pills">
+        <button class="filter-pill active" data-filter="pending">À contrôler</button>
+        <button class="filter-pill" data-filter="done">Déjà validés</button>
+      </div>
+
+      <div id="qc-list"></div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Modal contrôle -->
+<div class="modal-overlay" id="qc-modal">
+  <div class="modal-box" style="position:relative;">
+    <button class="modal-close" onclick="closeQcModal()">&times;</button>
+    <h3 class="mb-16" id="qc-modal-title"></h3>
+    <div class="form-group">
+      <label><input type="checkbox" id="qc-propre"> Propre</label>
+    </div>
+    <div class="form-group">
+      <label><input type="checkbox" id="qc-repasse"> Repassé</label>
+    </div>
+    <div class="form-group">
+      <label><input type="checkbox" id="qc-conforme"> Conforme aux instructions</label>
+    </div>
+    <div class="form-group"><label>Observations (optionnel)</label><textarea class="form-control" id="qc-obs" placeholder="Ex : léger pli restant sur la manche"></textarea></div>
+    <button class="btn btn-success btn-block" onclick="validateQC()"><i class="fa-solid fa-check"></i> Valider le contrôle qualité</button>
+  </div>
+</div>
+
+<script src="js/layout.js"></script>
+<script src="js/api.js"></script>
+<script>
+initLayout({ title: "Contrôle qualité", subtitle: "Validation obligatoire avant remise au client", activeKey: "controle-qualite" });
+
+let allGarments = [];
+let allOrders = [];
+let currentFilter = "pending";
+let currentGarmentId = null;
+
+function render() {
+  const list = allGarments.filter(g => currentFilter === "pending" ? !g.controle_qualite : g.controle_qualite);
+  document.getElementById("qc-list").innerHTML = list.map(g => {
+    const order = allOrders.find(o => o.numero === g.commande_numero);
+    return `
+    <div class="order-card mb-16" style="cursor:default;">
+      <div class="avatar-circle" style="background:${g.controle_qualite?'linear-gradient(135deg,#28c46f,#1fae63)':'linear-gradient(135deg,#f5a623,#ffc158)'};">
+        <i class="fa-solid ${g.controle_qualite?'fa-clipboard-check':'fa-clipboard'}"></i>
+      </div>
+      <div class="order-info">
+        <h4>${g.type_vetement} · ${g.qr_id}</h4>
+        <div class="order-meta">
+          <span><i class="fa-solid fa-user"></i> ${order?order.client_nom:'-'}</span>
+          <span><i class="fa-solid fa-hashtag"></i> ${g.commande_numero}</span>
+        </div>
+      </div>
+      <div class="order-right">
+        ${g.controle_qualite
+          ? `<span class="chip chip-green"><i class="fa-solid fa-check"></i> Validé</span>`
+          : `<button class="btn btn-primary btn-sm" onclick="openQcModal('${g.id}')">Contrôler</button>`}
+      </div>
+    </div>`;
+  }).join("") || `<div class="empty-state"><i class="fa-solid fa-clipboard-check"></i>Aucun élément dans cette liste</div>`;
+}
+
+document.querySelectorAll(".filter-pill").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".filter-pill").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  currentFilter = btn.dataset.filter;
+  render();
+}));
+
+function openQcModal(garmentId) {
+  currentGarmentId = garmentId;
+  const g = allGarments.find(x=>x.id===garmentId);
+  document.getElementById("qc-modal-title").textContent = `Contrôle qualité — ${g.type_vetement} (${g.qr_id})`;
+  document.getElementById("qc-propre").checked = false;
+  document.getElementById("qc-repasse").checked = false;
+  document.getElementById("qc-conforme").checked = false;
+  document.getElementById("qc-obs").value = "";
+  document.getElementById("qc-modal").classList.add("open");
+}
+function closeQcModal(){ document.getElementById("qc-modal").classList.remove("open"); }
+
+async function validateQC() {
+  const propre = document.getElementById("qc-propre").checked;
+  const repasse = document.getElementById("qc-repasse").checked;
+  const conforme = document.getElementById("qc-conforme").checked;
+  if (!propre || !repasse || !conforme) { showToast("Les trois critères doivent être validés", "error"); return; }
+  const g = allGarments.find(x=>x.id===currentGarmentId);
+  await apiUpdate("vetements", g.id, { controle_qualite: true });
+  g.controle_qualite = true;
+  closeQcModal();
+  render();
+  showToast("Contrôle qualité validé !", "success");
+}
+
+async function init() {
+  [allGarments, allOrders] = await Promise.all([apiList("vetements"), apiList("commandes")]);
+  render();
+}
+init();
+</script>
+</body>
+</html>
